@@ -81,6 +81,14 @@ const ensureSchema = async (db: D1Database) => {
     reporter_name TEXT NOT NULL, message TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL
   )`).run()
+  await db.prepare(`CREATE TABLE IF NOT EXISTS document_deletion_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    term_slug TEXT NOT NULL,
+    term_title TEXT NOT NULL,
+    deleted_by_user_id INTEGER,
+    deleted_by_name TEXT NOT NULL,
+    deleted_at TEXT NOT NULL
+  )`).run()
 }
 
 const getAuthenticatedUser = async (c: any): Promise<AuthUser | null> => {
@@ -321,12 +329,14 @@ app.get('/api/admin/feedback', async c => {
   return c.json({ feedback: results || [] })
 })
 
-app.delete('/api/admin/feedback', async c => {
+
+app.get('/api/admin/deletion-logs', async c => {
   const user = await getAuthenticatedUser(c)
   if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)
-  if (user.role !== 'admin') return c.json({ error: '관리자만 피드백 수신함을 초기화할 수 있습니다.' }, 403)
-  const result = await c.env.DB.prepare('DELETE FROM feedback').run()
-  return c.json({ message: '피드백 수신함을 초기화했습니다.', deleted_count: result.meta?.changes ?? 0 })
+  if (user.role !== 'admin') return c.json({ error: '관리자만 문서 삭제 로그를 확인할 수 있습니다.' }, 403)
+  const { results } = await c.env.DB.prepare(`SELECT id, term_slug, term_title, deleted_by_user_id, deleted_by_name, deleted_at
+    FROM document_deletion_logs ORDER BY id DESC LIMIT 300`).all()
+  return c.json({ logs: results || [] })
 })
 
 app.post('/api/admin/feedback/:id/status', async c => {
@@ -400,8 +410,14 @@ app.delete('/api/terms/:slug', async c => {
     if (!user) return c.json({ error: '문서를 삭제하려면 로그인해야 합니다.' }, 401)
     const db = c.env.DB
     const slug = c.req.param('slug')
-    const term: any = await db.prepare('SELECT is_test_data FROM terms WHERE slug = ?').bind(slug).first()
-    if (term?.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 삭제할 수 있습니다.' }, 403)
+    const term: any = await db.prepare('SELECT slug, title, is_test_data FROM terms WHERE slug = ?').bind(slug).first()
+    if (!term) return c.json({ error: '삭제할 문서를 찾을 수 없습니다.' }, 404)
+    if (term.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 삭제할 수 있습니다.' }, 403)
+    // 테스트 노드 정리는 성능 테스트 작업이므로 일반 문서 삭제 이력과 분리한다.
+    if (!term.is_test_data) {
+      await db.prepare(`INSERT INTO document_deletion_logs (term_slug, term_title, deleted_by_user_id, deleted_by_name, deleted_at)
+        VALUES (?, ?, ?, ?, ?)`).bind(term.slug, term.title, user.id, user.display_name, new Date().toISOString()).run()
+    }
     await db.prepare('DELETE FROM term_links WHERE source_slug = ? OR target_slug = ?').bind(slug, slug).run()
     await db.prepare('DELETE FROM term_content_links WHERE source_slug = ? OR target_slug = ?').bind(slug, slug).run()
     await db.prepare('DELETE FROM terms WHERE slug = ?').bind(slug).run()
