@@ -828,6 +828,20 @@ export default function App() {
     } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 상태 변경에 실패했습니다.') }
   }
 
+  const clearFeedbackInbox = async () => {
+    if (currentUser?.role !== 'admin') return
+    if (!window.confirm('접수된 피드백을 모두 삭제할까요? 삭제한 내용은 복구할 수 없습니다.')) return
+    try {
+      const response = await apiFetch('/api/admin/feedback', { method: 'DELETE' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '피드백 수신함 초기화에 실패했습니다.')
+      setFeedbackEntries([])
+      showSuccessTab(`${Number(data.deleted_count) || 0}건의 피드백을 삭제했습니다.`)
+    } catch (error) {
+      showErrorTab(error instanceof Error ? error.message : '피드백 수신함 초기화에 실패했습니다.')
+    }
+  }
+
   // 특정 용어 상세 조회
   const fetchTermDetail = async (slug: string) => {
     if (currentView !== 'detail' && currentView !== 'edit') {
@@ -879,7 +893,11 @@ export default function App() {
     const height = isGraphModalOpen ? Math.max(680, Math.round(graphBounds.height)) : 340
     if (isGraphModalOpen) graphElement.setAttribute('viewBox', `0 0 ${width} ${height}`)
     else graphElement.removeAttribute('viewBox')
-    const activeSlug = isGraphModalOpen && graphPreviewTerm ? graphPreviewTerm.slug : selectedTerm?.slug || editSlug
+    const activeSlug = isGraphModalOpen && graphPreviewTerm
+      ? graphPreviewTerm.slug
+      : currentView === 'detail' ? selectedTerm?.slug || ''
+      : currentView === 'edit' ? editSlug
+      : ''
     let relevantNodes = nodes
     let relevantLinks = links
 
@@ -1742,7 +1760,11 @@ export default function App() {
     setCreateTagSearch('')
   }
   const metaTagChoices = getTagSuggestions(tempCategory, metaTagSearch, metaSelectedTags)
-  const activeGraphSlug = currentView === 'edit' ? editSlug : (isGraphModalOpen && graphPreviewTerm ? graphPreviewTerm.slug : selectedTerm?.slug || '')
+  const activeGraphSlug = isGraphModalOpen && graphPreviewTerm
+    ? graphPreviewTerm.slug
+    : currentView === 'edit' ? editSlug
+    : currentView === 'detail' ? selectedTerm?.slug || ''
+    : ''
   const activeGraphLinks = currentView === 'edit'
     ? editLinkedSlugs
     : allTerms.find(term => term.slug === activeGraphSlug)?.linked_slugs || []
@@ -1803,7 +1825,7 @@ export default function App() {
           ) : (
             <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
           )}
-          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
+          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); setSelectedTerm(null); setGraphPreviewTerm(null); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
           <button onClick={openCreateModal} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition">새 문서 생성</button>
         </div>
       </header>
@@ -2218,7 +2240,7 @@ export default function App() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
           <form onSubmit={handleAuthSubmit} className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : '사용자 계정 만들기'}</h3><p className="mt-1 text-xs text-slate-500">계정 이름은 문서의 마지막 작업자와 변경 이력에 표시됩니다.</p></div>
+              <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : '사용자 계정 만들기'}</h3></div>
               <button type="button" onClick={() => setIsAuthOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
             </div>
             <div className="flex gap-2 rounded-xl bg-slate-100 p-1">
@@ -2228,7 +2250,6 @@ export default function App() {
             {authMode !== 'login' && <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">표시 이름<input required maxLength={24} value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} placeholder="문서에 표시할 이름" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>}
             <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">아이디<input required minLength={3} maxLength={24} value={authUsername} onChange={event => setAuthUsername(event.target.value)} autoComplete="username" placeholder="영문·숫자·_ . -" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">비밀번호<input required minLength={10} maxLength={128} type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} placeholder="10자 이상" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
-            {authMode === 'login' && <p className="rounded-lg bg-blue-50 p-3 text-[11px] leading-relaxed text-blue-700">기본 관리자 계정은 서비스 초기화 시 자동으로 준비됩니다. 일반 사용자는 회원가입으로 계정을 만들 수 있습니다.</p>}
             {authError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{authError}</p>}
             <button type="submit" disabled={authBusy} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{authBusy ? '처리 중...' : authMode === 'login' ? '로그인' : '계정 만들기'}</button>
           </form>
@@ -2269,7 +2290,7 @@ export default function App() {
       {isFeedbackInboxOpen && currentUser?.role === 'admin' && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
           <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">관리자 피드백 수신함</h3><p className="text-xs text-slate-500">등록된 신고 내용은 관리자 권한으로만 조회됩니다.</p></div><button type="button" onClick={() => setIsFeedbackInboxOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">관리자 피드백 수신함</h3><p className="text-xs text-slate-500">등록된 신고 내용은 관리자 권한으로만 조회됩니다.</p></div><div className="flex shrink-0 items-center gap-2"><button type="button" disabled={feedbackEntries.length === 0} onClick={() => void clearFeedbackInbox()} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40">수신함 비우기</button><button type="button" onClick={() => setIsFeedbackInboxOpen(false)} className="text-xl font-bold text-slate-400">×</button></div></div>
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {feedbackEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">접수된 피드백이 없습니다.</p>}
               {feedbackEntries.map(entry => (
@@ -2413,7 +2434,6 @@ export default function App() {
               </button>
             </div>
             <div className="flex flex-col gap-4">
-              <p className="text-[11px] leading-relaxed text-slate-500">문서 간 연결은 작성 화면 본문에서 <span className="font-semibold text-blue-600">[[문서 제목]]</span> 형식으로 입력하면 자동으로 그래프에 반영됩니다.</p>
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase mb-1">문서 제목</label>
                 <input
