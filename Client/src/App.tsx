@@ -32,7 +32,13 @@ interface TermDetail {
   category?: string | null
   tags?: string[] | string | null
   updated_at: string
+  editor_name?: string | null
+  last_editor_user_id?: number | null
 }
+
+type AppUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
+type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
+type FeedbackEntry = { id: number; user_id: number; reporter_name: string; message: string; status: 'new' | 'reviewing' | 'resolved'; created_at: string }
 
 const NODE_RADIUS = 14
 
@@ -364,6 +370,8 @@ export default function App() {
   // 화면 뷰 상태 ('home' | 'list' | 'detail' | 'edit')
   const [currentView, setCurrentView] = useState<'home' | 'list' | 'detail' | 'edit'>('home')
   const [previousView, setPreviousView] = useState<'home' | 'list'>('home')
+  const skipNextHistoryPushRef = useRef(false)
+  const lastHistoryKeyRef = useRef('home:')
   
   // 최근 방문 페이지 슬러그 목록 관리 (최대 4개)
   const [recentSlugs, setRecentSlugs] = useState<string[]>(() => {
@@ -398,6 +406,27 @@ export default function App() {
   const [isTestNodeBusy, setIsTestNodeBusy] = useState(false)
   const [testNodeFeedback, setTestNodeFeedback] = useState('')
   const [linkTestNodeGroups, setLinkTestNodeGroups] = useState(false)
+
+  const [authToken, setAuthToken] = useState(() => {
+    try { return localStorage.getItem('iot_auth_token') || '' } catch { return '' }
+  })
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null)
+  const [isAuthOpen, setIsAuthOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'admin'>('login')
+  const [authUsername, setAuthUsername] = useState('')
+  const [authDisplayName, setAuthDisplayName] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [adminSetupKey, setAdminSetupKey] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
+  const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [feedbackBusy, setFeedbackBusy] = useState(false)
+  const [isFeedbackInboxOpen, setIsFeedbackInboxOpen] = useState(false)
+  const [feedbackEntries, setFeedbackEntries] = useState<FeedbackEntry[]>([])
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  const [historyEntries, setHistoryEntries] = useState<TermHistoryEntry[]>([])
+  const [historyBusy, setHistoryBusy] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState('')
   const [newTagsText, setNewTagsText] = useState('')
@@ -426,6 +455,13 @@ export default function App() {
   const [errorTabMessage, setErrorTabMessage] = useState('')
   const errorTabTimerRef = useRef<number | null>(null)
   const deleteConfirmButtonRef = useRef<HTMLButtonElement | null>(null)
+
+  const apiFetch = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers || {})
+    if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
+    if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    return fetch(`${API_BASE_URL}${path}`, { ...init, headers })
+  }
 
   const categoryColorMap = useMemo(
     () => buildCategoryColorMap(allTerms.map(term => (term.category || '').trim())),
@@ -456,6 +492,73 @@ export default function App() {
   useEffect(() => () => {
     if (errorTabTimerRef.current !== null) window.clearTimeout(errorTabTimerRef.current)
   }, [])
+
+  useEffect(() => {
+    if (!authToken) { setCurrentUser(null); return }
+    let active = true
+    fetch(`${API_BASE_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || '로그인 정보를 확인하지 못했습니다.')
+        return data.user as AppUser
+      })
+      .then(user => { if (active) setCurrentUser(user) })
+      .catch(() => {
+        if (!active) return
+        setAuthToken('')
+        setCurrentUser(null)
+        try { localStorage.removeItem('iot_auth_token') } catch {}
+      })
+    return () => { active = false }
+  }, [authToken])
+
+  useEffect(() => {
+    if (!window.history.state?.iotGlossary) {
+      window.history.replaceState({ iotGlossary: true, view: 'home', slug: '' }, '', window.location.pathname + window.location.search)
+    }
+    const handlePopState = (event: PopStateEvent) => {
+      const route = event.state
+      skipNextHistoryPushRef.current = true
+      if (route?.iotGlossary) {
+        const view = ['home', 'list', 'detail', 'edit'].includes(route.view) ? route.view as typeof currentView : 'home'
+        lastHistoryKeyRef.current = `${view}:${route.slug || ''}`
+        if (view === 'detail' && route.slug) void fetchTermDetail(String(route.slug))
+        else {
+          setCurrentView(view)
+          if (view !== 'detail') setSelectedTerm(null)
+        }
+      } else {
+        lastHistoryKeyRef.current = 'home:'
+        setCurrentView('home')
+        setSelectedTerm(null)
+      }
+    }
+    const handleMouseBack = (event: MouseEvent) => {
+      if (event.button === 3 && window.history.state?.iotGlossary) {
+        event.preventDefault()
+        window.history.back()
+      }
+    }
+    window.addEventListener('popstate', handlePopState)
+    window.addEventListener('auxclick', handleMouseBack, true)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+      window.removeEventListener('auxclick', handleMouseBack, true)
+    }
+  }, [])
+
+  useEffect(() => {
+    const slug = currentView === 'detail' ? selectedTerm?.slug || '' : currentView === 'edit' ? editSlug : ''
+    const key = `${currentView}:${slug}`
+    if (skipNextHistoryPushRef.current) {
+      skipNextHistoryPushRef.current = false
+      lastHistoryKeyRef.current = key
+      return
+    }
+    if (lastHistoryKeyRef.current === key) return
+    lastHistoryKeyRef.current = key
+    window.history.pushState({ iotGlossary: true, view: currentView, slug }, '', slug ? `?term=${encodeURIComponent(slug)}` : window.location.pathname)
+  }, [currentView, selectedTerm?.slug, editSlug])
 
   // 삭제 확인 모달이 열리면 삭제 버튼에 포커스를 둔다. 키보드 사용자는 Enter로 확인할 수 있다.
   useEffect(() => {
@@ -492,7 +595,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    fetchData()
+    const initialize = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/init`)
+        if (!response.ok) throw new Error('데이터베이스 초기화에 실패했습니다.')
+      } catch (error) { console.error('서비스 초기화 실패:', error) }
+      await fetchData()
+    }
+    void initialize()
   }, [])
 
   useEffect(() => {
@@ -543,6 +653,99 @@ export default function App() {
     })
   }
 
+  const goBack = () => {
+    if (window.history.state?.iotGlossary && window.history.length > 1) { window.history.back(); return }
+    if (currentView === 'detail' || currentView === 'edit') setCurrentView(previousView)
+    else setCurrentView('home')
+  }
+
+  const completeLogin = (data: any) => {
+    if (!data?.token || !data?.user) throw new Error('계정 응답이 올바르지 않습니다.')
+    setAuthToken(String(data.token))
+    setCurrentUser(data.user as AppUser)
+    try { localStorage.setItem('iot_auth_token', String(data.token)) } catch {}
+    setIsAuthOpen(false)
+    setAuthError('')
+    setAuthPassword('')
+    setAdminSetupKey('')
+  }
+
+  const handleAuthSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setAuthBusy(true)
+    setAuthError('')
+    try {
+      const endpoint = authMode === 'admin' ? '/api/auth/bootstrap-admin' : authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
+      const body: Record<string, string> = { username: authUsername.trim(), password: authPassword }
+      if (authMode !== 'login') body.display_name = authDisplayName.trim()
+      if (authMode === 'admin') body.setup_key = adminSetupKey
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `계정 요청에 실패했습니다. (${response.status})`)
+      completeLogin(data)
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : '계정 요청에 실패했습니다.')
+    } finally { setAuthBusy(false) }
+  }
+
+  const handleLogout = async () => {
+    try { await apiFetch('/api/auth/logout', { method: 'POST' }) } catch {}
+    setAuthToken('')
+    setCurrentUser(null)
+    try { localStorage.removeItem('iot_auth_token') } catch {}
+  }
+
+  const loadTermHistory = async (slug: string) => {
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('변경 이력을 보려면 로그인해주세요.'); return }
+    setHistoryBusy(true)
+    setIsHistoryOpen(true)
+    try {
+      const response = await apiFetch(`/api/terms/${encodeURIComponent(slug)}/history`)
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '변경 이력을 불러오지 못했습니다.')
+      setHistoryEntries(data.history || [])
+    } catch (error) {
+      showErrorTab(error instanceof Error ? error.message : '변경 이력을 불러오지 못했습니다.')
+      setIsHistoryOpen(false)
+    } finally { setHistoryBusy(false) }
+  }
+
+  const submitFeedback = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return }
+    setFeedbackBusy(true)
+    try {
+      const response = await apiFetch('/api/feedback', { method: 'POST', body: JSON.stringify({ message: feedbackMessage }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '피드백 접수에 실패했습니다.')
+      setFeedbackMessage('')
+      setIsFeedbackOpen(false)
+      showErrorTab('피드백이 접수되었습니다.')
+    } catch (error) {
+      showErrorTab(error instanceof Error ? error.message : '피드백 접수에 실패했습니다.')
+    } finally { setFeedbackBusy(false) }
+  }
+
+  const loadFeedbackInbox = async () => {
+    if (currentUser?.role !== 'admin') return
+    try {
+      const response = await apiFetch('/api/admin/feedback')
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '피드백 목록을 불러오지 못했습니다.')
+      setFeedbackEntries(data.feedback || [])
+      setIsFeedbackInboxOpen(true)
+    } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 목록을 불러오지 못했습니다.') }
+  }
+
+  const updateFeedbackStatus = async (id: number, status: 'reviewing' | 'resolved') => {
+    try {
+      const response = await apiFetch(`/api/admin/feedback/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '피드백 상태 변경에 실패했습니다.')
+      setFeedbackEntries(items => items.map(item => item.id === id ? { ...item, status } : item))
+    } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 상태 변경에 실패했습니다.') }
+  }
+
   // 특정 용어 상세 조회
   const fetchTermDetail = async (slug: string) => {
     if (currentView !== 'detail' && currentView !== 'edit') {
@@ -559,7 +762,7 @@ export default function App() {
         setIsHomeSearchFocused(false)
         setIsListSearchFocused(false)
         if (new URLSearchParams(window.location.search).has('term')) {
-          window.history.replaceState({}, '', window.location.pathname)
+          window.history.replaceState({ ...(window.history.state || {}), iotGlossary: true }, '', window.location.pathname)
         }
         addRecentSlug(slug)
       }
@@ -947,6 +1150,7 @@ export default function App() {
   // 내용 작성 탭 진입 시점에 정식 노드 생성
   const handleProceedToEdit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 만들려면 먼저 로그인해주세요.'); return }
     if (!newTitle.trim()) {
       showErrorTab('문서 제목을 입력해주세요.')
       return
@@ -959,7 +1163,7 @@ export default function App() {
     const slug = baseSlug + '-' + Date.now()
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/terms`, {
+      const res = await apiFetch('/api/terms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1005,11 +1209,12 @@ export default function App() {
   // 문서 저장
   const handleSaveEdit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 저장하려면 먼저 로그인해주세요.'); return }
 
     try {
       const content = editorRef.current?.innerText ?? editContent
       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
-      const res = await fetch(`${API_BASE_URL}/api/terms`, {
+      const res = await apiFetch('/api/terms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1041,7 +1246,7 @@ export default function App() {
   const handleCancelEdit = async () => {
     if (isNewDraft) {
       try {
-        const deleteRes = await fetch(`${API_BASE_URL}/api/terms/${encodeURIComponent(editSlug)}`, { method: 'DELETE' })
+        const deleteRes = await apiFetch(`/api/terms/${encodeURIComponent(editSlug)}`, { method: 'DELETE' })
         if (!deleteRes.ok) throw new Error(`임시 문서 삭제에 실패했습니다. (${deleteRes.status})`)
         await fetchData()
       } catch (err) {
@@ -1058,6 +1263,7 @@ export default function App() {
 
   // 삭제 버튼을 누르면 브라우저 알림 대신 앱 내부 확인 모달을 연다.
   const handleDelete = (slug: string) => {
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 삭제하려면 먼저 로그인해주세요.'); return }
     setDeleteTargetSlug(slug)
     setDeleteError('')
   }
@@ -1067,7 +1273,7 @@ export default function App() {
     setIsDeleting(true)
     setDeleteError('')
     try {
-      const res = await fetch(`${API_BASE_URL}/api/terms/${encodeURIComponent(deleteTargetSlug)}`, {
+      const res = await apiFetch(`/api/terms/${encodeURIComponent(deleteTargetSlug)}`, {
         method: 'DELETE'
       })
       if (!res.ok) {
@@ -1089,6 +1295,7 @@ export default function App() {
   }
 
   const handleGenerateTestNodes = async () => {
+    if (currentUser?.role !== 'admin') { setIsAuthOpen(true); setAuthError('관리자 계정으로 로그인해야 합니다.'); return }
     const count = Number(testNodeCount)
     if (!Number.isInteger(count) || count < 1 || count > 10000) {
       showErrorTab('테스트 노드 생성 개수는 1~10,000 사이의 정수로 입력해주세요.')
@@ -1097,7 +1304,7 @@ export default function App() {
     setIsTestNodeBusy(true)
     setTestNodeFeedback('')
     try {
-      const response = await fetch(`${API_BASE_URL}/api/test-nodes`, {
+      const response = await apiFetch('/api/test-nodes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ count, linkGroups: linkTestNodeGroups, groupSize: 20 })
@@ -1118,11 +1325,12 @@ export default function App() {
   }
 
   const handleDeleteTestNodes = async () => {
+    if (currentUser?.role !== 'admin') { setIsAuthOpen(true); setAuthError('관리자 계정으로 로그인해야 합니다.'); return }
     if (!window.confirm('자동 생성한 테스트 노드를 모두 삭제할까요? 일반 문서는 삭제되지 않습니다.')) return
     setIsTestNodeBusy(true)
     setTestNodeFeedback('')
     try {
-      const response = await fetch(`${API_BASE_URL}/api/test-nodes`, { method: 'DELETE' })
+      const response = await apiFetch('/api/test-nodes', { method: 'DELETE' })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `테스트 노드 정리에 실패했습니다. (${response.status})`)
       await fetchData()
@@ -1138,6 +1346,7 @@ export default function App() {
 
   // 수정 모드 진입
   const openEditView = () => {
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 수정하려면 먼저 로그인해주세요.'); return }
     if (!selectedTerm) return
     setIsNewDraft(false)
     setEditSlug(selectedTerm.slug)
@@ -1151,6 +1360,7 @@ export default function App() {
 
   // 새 문서 모달 열기
   const openCreateModal = () => {
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('새 문서를 만들려면 먼저 로그인해주세요.'); return }
     setNewTitle('')
     setNewCategory('')
     setNewTagsText('')
@@ -2218,7 +2428,7 @@ export default function App() {
                     try {
                       const content = editorRef.current?.innerText ?? editContent
                       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
-                      const saveRes = await fetch(`${API_BASE_URL}/api/terms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), linked_slugs: linkedSlugs }) })
+                      const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), linked_slugs: linkedSlugs }) })
                       if (!saveRes.ok) { const data = await saveRes.json().catch(() => ({})); throw new Error(data.error || `설정을 저장하지 못했습니다. (${saveRes.status})`) }
                       setEditTitle(tempTitle)
                       setEditLinkedSlugs(linkedSlugs)
