@@ -453,7 +453,9 @@ export default function App() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [errorTabMessage, setErrorTabMessage] = useState('')
+  const [successTabMessage, setSuccessTabMessage] = useState('')
   const errorTabTimerRef = useRef<number | null>(null)
+  const successTabTimerRef = useRef<number | null>(null)
   const deleteConfirmButtonRef = useRef<HTMLButtonElement | null>(null)
 
   const apiFetch = (path: string, init: RequestInit = {}) => {
@@ -474,8 +476,16 @@ export default function App() {
 
   const showErrorTab = (message: string) => {
     setErrorTabMessage(message)
+    setSuccessTabMessage('')
     if (errorTabTimerRef.current !== null) window.clearTimeout(errorTabTimerRef.current)
     errorTabTimerRef.current = window.setTimeout(() => setErrorTabMessage(''), 7000)
+  }
+
+  const showSuccessTab = (message: string) => {
+    setSuccessTabMessage(message)
+    setErrorTabMessage('')
+    if (successTabTimerRef.current !== null) window.clearTimeout(successTabTimerRef.current)
+    successTabTimerRef.current = window.setTimeout(() => setSuccessTabMessage(''), 5000)
   }
 
   useEffect(() => {
@@ -491,6 +501,7 @@ export default function App() {
 
   useEffect(() => () => {
     if (errorTabTimerRef.current !== null) window.clearTimeout(errorTabTimerRef.current)
+    if (successTabTimerRef.current !== null) window.clearTimeout(successTabTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -654,6 +665,7 @@ export default function App() {
   }
 
   const goBack = () => {
+    if (currentView === 'edit' && isNewDraft) { void handleCancelEdit(); return }
     if (currentView !== 'home' && window.history.state?.iotGlossary && window.history.length > 1) { window.history.back(); return }
     if (currentView === 'detail' || currentView === 'edit') setCurrentView(previousView)
     else setCurrentView('home')
@@ -720,7 +732,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || '피드백 접수에 실패했습니다.')
       setFeedbackMessage('')
       setIsFeedbackOpen(false)
-      showErrorTab('피드백이 접수되었습니다.')
+      showSuccessTab('피드백이 접수되었습니다.')
     } catch (error) {
       showErrorTab(error instanceof Error ? error.message : '피드백 접수에 실패했습니다.')
     } finally { setFeedbackBusy(false) }
@@ -1712,6 +1724,15 @@ export default function App() {
           </div>
         </div>
       )}
+      {successTabMessage && (
+        <div className="fixed top-20 right-5 z-[100] w-[min(420px,calc(100vw-2.5rem))] rounded-xl border border-emerald-200 bg-white shadow-xl" role="status" aria-live="polite">
+          <div className="flex items-center gap-3 p-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold">✓</span>
+            <p className="min-w-0 flex-1 text-sm font-semibold text-emerald-800">{successTabMessage}</p>
+            <button type="button" onClick={() => setSuccessTabMessage('')} className="text-slate-400 hover:text-slate-700" aria-label="완료 알림 닫기">×</button>
+          </div>
+        </div>
+      )}
 
       {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 overflow-y-auto p-8 relative flex items-start justify-center">
@@ -2242,6 +2263,7 @@ export default function App() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900">그래프 부하 테스트</h3>
                 <p className="text-xs text-slate-500">일반 문서와 구분되는 테스트 노드를 생성합니다.</p>
+                <p className="mt-1 text-[11px] font-semibold text-violet-700">실행 계정: {currentUser?.display_name || '로그인 정보 없음'}</p>
               </div>
               <button type="button" onClick={() => setIsTestToolsOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
             </div>
