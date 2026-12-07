@@ -12,7 +12,7 @@ app.use('/api/*', cors({
 }))
 
 type AuthUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
-type AdminSecrets = { ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_DISPLAY_NAME?: string }
+type AdminSecrets = { DB: D1Database; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_DISPLAY_NAME?: string }
 const encoder = new TextEncoder()
 const bytesToHex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const hexToBytes = (value: string) => new Uint8Array(value.match(/.{1,2}/g)?.map(part => Number.parseInt(part, 16)) || [])
@@ -112,20 +112,17 @@ const ensureDefaultAdmin = async (db: D1Database, secrets: AdminSecrets) => {
   if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) throw new Error('ADMIN_USERNAME은 영문·숫자·_ . - 조합의 3~24자여야 합니다.')
   if (password.length < 12 || password.length > 128) throw new Error('ADMIN_PASSWORD는 12~128자로 설정해야 합니다.')
 
-  const admin = await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first()
-  if (admin) return
+  const existingUser: any = await db.prepare('SELECT id, role FROM users WHERE username = ? COLLATE NOCASE').bind(username).first()
+  if (existingUser?.role === 'admin') return
 
   const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)))
   const passwordHash = await derivePasswordHash(password, salt)
   const displayName = String(secrets.ADMIN_DISPLAY_NAME || '관리자').trim().slice(0, 24) || '관리자'
-  const existingUser: any = await db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(username).first()
   if (existingUser) {
-    await db.prepare(`UPDATE users SET display_name = ?, password_salt = ?, password_hash = ?, role = 'admin'
-      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`)
+    await db.prepare("UPDATE users SET display_name = ?, password_salt = ?, password_hash = ?, role = 'admin' WHERE id = ?")
       .bind(displayName, salt, passwordHash, existingUser.id).run()
   } else {
-    await db.prepare(`INSERT INTO users (username, display_name, password_salt, password_hash, role)
-      SELECT ?, ?, ?, ?, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`)
+    await db.prepare("INSERT OR IGNORE INTO users (username, display_name, password_salt, password_hash, role) VALUES (?, ?, ?, ?, 'admin')")
       .bind(username, displayName, salt, passwordHash).run()
   }
 }
