@@ -12,6 +12,7 @@ app.use('/api/*', cors({
 }))
 
 type AuthUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
+type AdminSecrets = { ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_DISPLAY_NAME?: string }
 const encoder = new TextEncoder()
 const bytesToHex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const hexToBytes = (value: string) => new Uint8Array(value.match(/.{1,2}/g)?.map(part => Number.parseInt(part, 16)) || [])
@@ -102,10 +103,38 @@ const createSession = async (db: D1Database, user: AuthUser) => {
 }
 const publicUser = (user: AuthUser) => ({ id: user.id, username: user.username, display_name: user.display_name, role: user.role })
 
+// 비밀값으로 지정한 기본 관리자 계정을 최초 초기화 시 자동으로 준비한다.
+// 비밀번호는 평문으로 저장하지 않으며, 이미 다른 관리자 계정이 있으면 덮어쓰지 않는다.
+const ensureDefaultAdmin = async (db: D1Database, secrets: AdminSecrets) => {
+  const username = String(secrets.ADMIN_USERNAME || '').trim()
+  const password = String(secrets.ADMIN_PASSWORD || '')
+  if (!username || !password) return
+  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) throw new Error('ADMIN_USERNAME은 영문·숫자·_ . - 조합의 3~24자여야 합니다.')
+  if (password.length < 12 || password.length > 128) throw new Error('ADMIN_PASSWORD는 12~128자로 설정해야 합니다.')
+
+  const admin = await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first()
+  if (admin) return
+
+  const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)))
+  const passwordHash = await derivePasswordHash(password, salt)
+  const displayName = String(secrets.ADMIN_DISPLAY_NAME || '관리자').trim().slice(0, 24) || '관리자'
+  const existingUser: any = await db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(username).first()
+  if (existingUser) {
+    await db.prepare(`UPDATE users SET display_name = ?, password_salt = ?, password_hash = ?, role = 'admin'
+      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`)
+      .bind(displayName, salt, passwordHash, existingUser.id).run()
+  } else {
+    await db.prepare(`INSERT INTO users (username, display_name, password_salt, password_hash, role)
+      SELECT ?, ?, ?, ?, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`)
+      .bind(username, displayName, salt, passwordHash).run()
+  }
+}
+
 app.get('/api/init', async c => {
   try {
     const db = c.env.DB
     await ensureSchema(db)
+    await ensureDefaultAdmin(db, c.env as AdminSecrets)
     const { results: legacyTerms } = await db.prepare("SELECT slug, parent_slug FROM terms WHERE parent_slug IS NOT NULL AND parent_slug != ''").all()
     for (const term of (legacyTerms || []) as any[]) {
       for (const parent of String(term.parent_slug).split(',').map((value: string) => value.trim()).filter(Boolean)) {
@@ -145,39 +174,11 @@ app.post('/api/auth/register', async c => {
   }
 })
 
-app.post('/api/auth/bootstrap-admin', async c => {
-  try {
-    const db = c.env.DB
-    await ensureSchema(db)
-    const env = c.env as typeof c.env & { ADMIN_SETUP_KEY?: string }
-    if (!env.ADMIN_SETUP_KEY) return c.json({ error: 'Worker에 ADMIN_SETUP_KEY 비밀값을 먼저 설정해야 합니다.' }, 503)
-    const body = await c.req.json()
-    if (String(body?.setup_key || '') !== env.ADMIN_SETUP_KEY) return c.json({ error: '관리자 등록 키가 올바르지 않습니다.' }, 403)
-    const { results } = await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").all()
-    if ((results || []).length > 0) return c.json({ error: '관리자 계정이 이미 등록되어 있습니다.' }, 409)
-    const username = String(body?.username || '').trim()
-    const displayName = String(body?.display_name || '').trim()
-    const password = String(body?.password || '')
-    if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) return c.json({ error: '아이디는 영문, 숫자, _ . - 를 사용해 3~24자로 입력해주세요.' }, 400)
-    if (displayName.length < 1 || displayName.length > 24) return c.json({ error: '표시 이름은 1~24자로 입력해주세요.' }, 400)
-    if (password.length < 10 || password.length > 128) return c.json({ error: '비밀번호는 10~128자로 입력해주세요.' }, 400)
-    const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)))
-    const passwordHash = await derivePasswordHash(password, salt)
-    const result = await db.prepare("INSERT INTO users (username, display_name, password_salt, password_hash, role) VALUES (?, ?, ?, ?, 'admin')")
-      .bind(username, displayName, salt, passwordHash).run()
-    const user: AuthUser = { id: Number(result.meta.last_row_id), username, display_name: displayName, role: 'admin' }
-    const session = await createSession(db, user)
-    return c.json({ user: publicUser(user), ...session }, 201)
-  } catch (error: any) {
-    if (String(error?.message || '').toLowerCase().includes('unique')) return c.json({ error: '이미 사용 중인 아이디입니다.' }, 409)
-    return c.json({ error: error.message || '관리자 계정 생성에 실패했습니다.' }, 500)
-  }
-})
-
 app.post('/api/auth/login', async c => {
   try {
     const db = c.env.DB
     await ensureSchema(db)
+    await ensureDefaultAdmin(db, c.env as AdminSecrets)
     const body = await c.req.json()
     const username = String(body?.username || '').trim()
     const password = String(body?.password || '')
