@@ -279,6 +279,25 @@ const serializeMarkdownEditor = (editor: HTMLElement) => {
   return Array.from(editor.childNodes).map(serialize).join('').replace(/^\n+/, '').replace(/\n+$/, '')
 }
 
+const getEditorPlainText = (root: globalThis.Node): string => {
+  if (root.nodeType === 3) return root.nodeValue || ''
+  if (root.nodeType !== 1 && root.nodeType !== 11) return ''
+  const element = root.nodeType === 1 ? root as HTMLElement : null
+  if (element?.tagName === 'BR') return '\n'
+  if (element?.matches('[data-markdown-code-block="true"]')) {
+    const code = element.querySelector('textarea')?.value || ''
+    return code ? '\n' + code + '\n' : '\n'
+  }
+  return Array.from(root.childNodes).map(getEditorPlainText).join('')
+}
+
+const getTextBeforeEditorCaret = (editor: HTMLElement, range: Range) => {
+  const beforeRange = range.cloneRange()
+  beforeRange.selectNodeContents(editor)
+  beforeRange.setEnd(range.startContainer, range.startOffset)
+  return getEditorPlainText(beforeRange.cloneContents())
+}
+
 const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const output: string[] = []
