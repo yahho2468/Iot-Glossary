@@ -23,7 +23,7 @@ const randomToken = () => {
 const derivePasswordHash = async (password: string, salt: string) => {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: hexToBytes(salt), iterations: 120000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: hexToBytes(salt), iterations: 100000, hash: 'SHA-256' },
     key,
     256,
   )
@@ -194,6 +194,7 @@ app.post('/api/auth/login', async c => {
 })
 
 app.get('/api/auth/me', async c => {
+  await ensureSchema(c.env.DB)
   const user = await getAuthenticatedUser(c)
   if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)
   return c.json({ user: publicUser(user) })
@@ -273,7 +274,8 @@ app.post('/api/terms', async c => {
     const { slug, title, content, category, tags, linked_slugs } = body
     if (typeof slug !== 'string' || !slug.trim() || typeof title !== 'string' || !title.trim() || typeof content !== 'string') return c.json({ error: '문서 제목과 본문이 필요합니다.' }, 400)
     if (title.length > 200 || content.length > 250000) return c.json({ error: '문서 크기가 허용 범위를 초과했습니다.' }, 413)
-    const existing: any = await db.prepare('SELECT slug FROM terms WHERE slug = ?').bind(slug).first()
+    const existing: any = await db.prepare('SELECT slug, is_test_data FROM terms WHERE slug = ?').bind(slug).first()
+    if (existing?.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 수정할 수 있습니다.' }, 403)
     const now = new Date().toISOString()
     await db.prepare(`INSERT INTO terms (slug, title, content, editor_name, category, tags, updated_at, last_editor_user_id, created_by_user_id, is_test_data)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
@@ -392,6 +394,8 @@ app.delete('/api/terms/:slug', async c => {
     if (!user) return c.json({ error: '문서를 삭제하려면 로그인해야 합니다.' }, 401)
     const db = c.env.DB
     const slug = c.req.param('slug')
+    const term: any = await db.prepare('SELECT is_test_data FROM terms WHERE slug = ?').bind(slug).first()
+    if (term?.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 삭제할 수 있습니다.' }, 403)
     await db.prepare('DELETE FROM term_links WHERE source_slug = ? OR target_slug = ?').bind(slug, slug).run()
     await db.prepare('DELETE FROM term_content_links WHERE source_slug = ? OR target_slug = ?').bind(slug, slug).run()
     await db.prepare('DELETE FROM terms WHERE slug = ?').bind(slug).run()
