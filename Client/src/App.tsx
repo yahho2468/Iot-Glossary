@@ -430,6 +430,7 @@ export default function App() {
   const [wikiLinkPosition, setWikiLinkPosition] = useState<{ top: number; left: number } | null>(null)
   const [markdownQuery, setMarkdownQuery] = useState<string | null>(null)
   const [markdownPosition, setMarkdownPosition] = useState<{ top: number; left: number } | null>(null)
+  const [markdownSelectedIndex, setMarkdownSelectedIndex] = useState(0)
   const [adminTab, setAdminTab] = useState<'load-test' | 'feedback' | 'deletions'>('load-test')
   const [testNodeCount, setTestNodeCount] = useState('100')
   const [isTestNodeBusy, setIsTestNodeBusy] = useState(false)
@@ -885,7 +886,6 @@ export default function App() {
         setCurrentView('detail')
         setSearchQuery('')
         setIsHomeSearchFocused(false)
-        setIsListSearchFocused(false)
         if (new URLSearchParams(window.location.search).has('term')) {
           window.history.replaceState({ ...(window.history.state || {}), iotGlossary: true }, '', window.location.pathname)
         }
@@ -1500,6 +1500,17 @@ export default function App() {
     }
   }
 
+  const openDocumentList = () => {
+    setSearchQuery('')
+    setListSearchQuery('')
+    setSelectedListCategories([])
+    setSelectedListTags([])
+    setSelectedTerm(null)
+    setGraphPreviewTerm(null)
+    setIsGraphModalOpen(false)
+    setCurrentView('list')
+  }
+
   // 수정 모드 진입
   const openEditView = () => {
     if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 수정하려면 먼저 로그인해주세요.'); return }
@@ -1686,6 +1697,8 @@ export default function App() {
     { key: 'divider', label: '구분선', description: '수평 구분선', insert: '---\n', caret: 4 },
   ]
 
+  const visibleMarkdownOptions = markdownAutocompleteOptions.filter(item => item.key.includes(markdownQuery || '')).slice(0, 10)
+
   const updateMarkdownQueryAtCaret = () => {
     const editor = editorRef.current
     const selection = window.getSelection()
@@ -1716,6 +1729,7 @@ export default function App() {
       ? caretRect.bottom + 8
       : Math.max(12, caretRect.top - 230)
     setMarkdownPosition({ top, left })
+    setMarkdownSelectedIndex(0)
     setMarkdownQuery(match[1].toLocaleLowerCase())
     setWikiLinkQuery(null)
     setWikiLinkPosition(null)
@@ -1740,16 +1754,24 @@ export default function App() {
   }
 
   const handleEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' && markdownQuery !== null) {
-      setMarkdownQuery(null)
-      setMarkdownPosition(null)
-      return
-    }
-    if (event.key === 'Enter' && markdownQuery !== null && !(event.ctrlKey || event.metaKey)) {
-      const firstSuggestion = markdownAutocompleteOptions.find(item => item.key.includes(markdownQuery))
-      if (firstSuggestion) {
+    if (markdownQuery !== null) {
+      if (event.key === 'Escape') {
         event.preventDefault()
-        applyMarkdownSuggestion(firstSuggestion)
+        setMarkdownQuery(null)
+        setMarkdownPosition(null)
+        return
+      }
+      if (visibleMarkdownOptions.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault()
+        setMarkdownSelectedIndex(current => event.key === 'ArrowDown'
+          ? (current + 1) % visibleMarkdownOptions.length
+          : (current - 1 + visibleMarkdownOptions.length) % visibleMarkdownOptions.length)
+        return
+      }
+      if (visibleMarkdownOptions.length > 0 && (event.key === 'Tab' || (event.key === 'Enter' && !(event.ctrlKey || event.metaKey)))) {
+        event.preventDefault()
+        const selected = visibleMarkdownOptions[Math.min(markdownSelectedIndex, visibleMarkdownOptions.length - 1)]
+        if (selected) applyMarkdownSuggestion(selected)
         return
       }
     }
@@ -1933,7 +1955,7 @@ export default function App() {
             <button type="button" onClick={goForward} disabled={!canGoForward} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="다음 화면으로" title="앞으로">→</button>
           </div>
           <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="text-xl font-extrabold text-blue-600 cursor-pointer">IoT Glossary</h1>
-          <button type="button" onClick={() => { setCurrentView('list'); setSearchQuery(''); setSelectedTerm(null); setGraphPreviewTerm(null); }} className="rounded-lg px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-100 hover:text-blue-600">모든 문서 보기</button>
+          <button type="button" onClick={openDocumentList} aria-label="전체 문서 목록 열기" aria-current={currentView === 'list' ? 'page' : undefined} className="ml-1 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">모든 문서 보기</button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
@@ -2290,12 +2312,6 @@ export default function App() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" onClick={() => void loadTermHistory(selectedTerm.slug)} className="text-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 font-bold text-blue-700 hover:bg-blue-100">변경 이력</button>
                       <button
-                        onClick={openEditView}
-                        className="text-sm bg-amber-50 text-amber-700 font-bold px-3 py-2 rounded-xl hover:bg-amber-100 transition border border-amber-200"
-                      >
-                        수정
-                      </button>
-                      <button
                         onClick={() => handleDelete(selectedTerm.slug)}
                         className="text-sm bg-rose-50 text-rose-700 font-bold px-3 py-2 rounded-xl hover:bg-rose-100 transition border border-rose-200"
                       >
@@ -2310,7 +2326,8 @@ export default function App() {
                     </div>
                   </div>
                   <div
-                    className="prose max-w-none text-slate-700 min-h-[400px] leading-relaxed text-base [&_a]:text-blue-600 [&_a]:underline"
+                    title="본문을 클릭하면 수정 모드로 전환됩니다."
+                    className="prose max-w-none min-h-[400px] cursor-text text-base leading-relaxed text-slate-700 [&_a]:text-blue-600 [&_a]:underline"
                     onClick={event => {
                       const target = event.target as HTMLElement
                       const anchor = target.closest('a[data-wikilink-slug]') as HTMLAnchorElement | null
@@ -2320,11 +2337,14 @@ export default function App() {
                         fetchTermDetail(slug)
                         return
                       }
+                      if (target.closest('a[href],button,input,textarea,select')) return
                       const spoiler = target.closest('[data-spoiler="true"]') as HTMLElement | null
                       if (spoiler) {
                         spoiler.style.background = 'transparent'
                         spoiler.style.color = 'inherit'
+                        return
                       }
+                      openEditView()
                     }}
                     dangerouslySetInnerHTML={{ __html: renderDocumentHtml(selectedTerm.content || '', allTerms) }}
                   />
@@ -2382,7 +2402,7 @@ export default function App() {
                     <div className="flex justify-between items-center">
                       <div className="flex flex-col gap-0.5">
                         <label className="block text-xs font-bold text-slate-500 uppercase">본문 내용</label>
-                        <span className="text-[10px] text-slate-400">Markdown은 저장 후 문서 보기에서 적용됩니다. 줄 시작에 /를 입력하면 문법 자동완성이 열립니다. [[ 입력으로 문서 연결도 가능합니다.</span>
+                        <span className="text-[10px] text-slate-400">새 줄에서 / 입력 → 추천 명령 선택 → Tab으로 삽입합니다. [[ 입력으로 문서도 연결할 수 있습니다.</span>
                       </div>
                       <input
                         type="file"
@@ -2424,13 +2444,13 @@ export default function App() {
                           <p className="mt-0.5 text-[10px] text-slate-400">명령을 선택하거나 Enter로 첫 항목을 삽입하세요. Esc로 닫기</p>
                         </div>
                         <div className="max-h-60 overflow-y-auto p-1">
-                          {markdownAutocompleteOptions.filter(item => item.key.includes(markdownQuery)).slice(0, 10).map(item => (
-                            <button key={item.key} type="button" onMouseDown={event => event.preventDefault()} onClick={() => applyMarkdownSuggestion(item)} className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-blue-50">
+                          {visibleMarkdownOptions.map((item, index) => (
+                            <button key={item.key} type="button" onMouseDown={event => event.preventDefault()} onClick={() => applyMarkdownSuggestion(item)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left ${index === markdownSelectedIndex ? 'bg-blue-50 ring-1 ring-inset ring-blue-200' : 'hover:bg-blue-50'}`}>
                               <span className="text-xs font-semibold text-slate-800">{item.label}</span>
                               <span className="text-[10px] text-slate-400">/{item.key} · {item.description}</span>
                             </button>
                           ))}
-                          {markdownAutocompleteOptions.every(item => !item.key.includes(markdownQuery)) && <p className="px-3 py-3 text-xs text-slate-400">일치하는 Markdown 명령이 없습니다.</p>}
+                          {visibleMarkdownOptions.length === 0 && <p className="px-3 py-3 text-xs text-slate-400">일치하는 Markdown 명령이 없습니다.</p>}
                         </div>
                       </div>
                     )}
