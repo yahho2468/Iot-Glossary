@@ -1312,9 +1312,9 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `테스트 노드 생성에 실패했습니다. (${response.status})`)
       await fetchData()
-      setTestNodeFeedback(linkTestNodeGroups
+      setTestNodeFeedback(`작업자: ${data.created_by || currentUser?.display_name || '확인 불가'} · ${linkTestNodeGroups
         ? `테스트 노드 ${data.created ?? count}개를 ${data.linked_groups ?? Math.ceil(count / 20)}개 그룹으로 연결했습니다. (그룹당 최대 20개)`
-        : `테스트 노드 ${data.created ?? count}개를 생성했습니다.`)
+        : `테스트 노드 ${data.created ?? count}개를 생성했습니다.`}`)
     } catch (error) {
       const message = error instanceof Error ? error.message : '테스트 노드 생성에 실패했습니다.'
       setTestNodeFeedback(message)
@@ -1334,7 +1334,7 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `테스트 노드 정리에 실패했습니다. (${response.status})`)
       await fetchData()
-      setTestNodeFeedback(`테스트 노드 ${data.deleted ?? 0}개를 삭제했습니다.`)
+      setTestNodeFeedback(`작업자: ${data.deleted_by || currentUser?.display_name || '확인 불가'} · 테스트 노드 ${data.deleted ?? 0}개를 삭제했습니다.`)
     } catch (error) {
       const message = error instanceof Error ? error.message : '테스트 노드 정리에 실패했습니다.'
       setTestNodeFeedback(message)
@@ -1671,39 +1671,32 @@ export default function App() {
   return (
     <div data-app-theme={isDarkMode ? 'dark' : 'light'} className="app-shell flex flex-col w-screen h-screen bg-slate-100 font-sans overflow-hidden">
       {/* 상단 네비게이션바 */}
-      <header className="flex justify-between items-center px-8 py-4 bg-white border-b border-slate-200 shadow-sm shrink-0">
-        <h1 
-          onClick={() => { setCurrentView('home'); setSearchQuery(''); }} 
-          className="text-xl font-extrabold text-blue-600 cursor-pointer"
-        >
-          IoT Glossary
-        </h1>
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => { setCurrentView('list'); setSearchQuery(''); }}
-            className="text-sm font-bold text-slate-600 hover:text-blue-600 transition"
-          >
-            모든 문서 보기
-          </button>
-          <button
-            onClick={() => setIsDarkMode(value => !value)}
-            aria-label={isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환'}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-100"
-          >
+      <header className="flex flex-wrap justify-between items-center gap-3 px-5 py-3 bg-white border-b border-slate-200 shadow-sm shrink-0">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={goBack} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100" aria-label="이전 화면으로">← 뒤로</button>
+          <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="text-xl font-extrabold text-blue-600 cursor-pointer">IoT Glossary</h1>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
+          <button onClick={() => setIsDarkMode(value => !value)} aria-label={isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환'} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-100">
             {isDarkMode ? '☀️ 라이트 모드' : '🌙 다크 모드'}
           </button>
-          <button
-            onClick={() => { setTestNodeFeedback(''); setIsTestToolsOpen(true) }}
-            className="text-sm font-bold text-slate-600 hover:text-violet-700 transition"
-          >
-            성능 테스트
-          </button>
-          <button
-            onClick={openCreateModal}
-            className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition"
-          >
-            새 문서 생성
-          </button>
+          <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
+          {currentUser?.role === 'admin' && (
+            <>
+              <button onClick={() => { setTestNodeFeedback(''); setIsTestToolsOpen(true) }} className="text-sm font-bold text-violet-700 hover:text-violet-900 transition">성능 테스트</button>
+              <button onClick={() => void loadFeedbackInbox()} className="text-sm font-bold text-rose-700 hover:text-rose-900 transition">피드백 관리</button>
+            </>
+          )}
+          {currentUser ? (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <span className="text-xs font-bold text-slate-700">{currentUser.display_name}{currentUser.role === 'admin' ? ' · 관리자' : ''}</span>
+              <button type="button" onClick={() => void handleLogout()} className="text-xs font-semibold text-slate-500 hover:text-rose-600">로그아웃</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
+          )}
+          <button onClick={openCreateModal} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition">새 문서 생성</button>
         </div>
       </header>
 
@@ -1903,10 +1896,9 @@ export default function App() {
                   <div className="border-b border-slate-100 pb-4 flex justify-between items-center">
                     <div>
                       <h3 className="text-3xl font-black text-slate-900 mb-1">{selectedTerm.title}</h3>
-                      <div className="flex gap-2 items-center">
-                        <span className="text-xs bg-slate-100 text-slate-500 font-mono px-2.5 py-1 rounded-md">
-                          slug: {selectedTerm.slug}
-                        </span>
+                      <div className="flex flex-wrap gap-2 items-center">
+                        <span className="text-xs bg-slate-100 text-slate-500 font-mono px-2.5 py-1 rounded-md">slug: {selectedTerm.slug}</span>
+                        <span className="text-xs rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">마지막 작업자: {selectedTerm.editor_name || '기록 없음'}</span>
                         {(selectedTerm.linked_slugs || []).length > 0 && <span className="text-xs bg-blue-50 text-blue-600 px-2.5 py-1 rounded-md">연결된 노드 {selectedTerm.linked_slugs?.length}개</span>}
                         {selectedTerm.category && <span className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md">{selectedTerm.category}</span>}
                       </div>
@@ -1916,7 +1908,8 @@ export default function App() {
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => void loadTermHistory(selectedTerm.slug)} className="text-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 font-bold text-blue-700 hover:bg-blue-100">변경 이력</button>
                       <button
                         onClick={openEditView}
                         className="text-sm bg-amber-50 text-amber-700 font-bold px-3 py-2 rounded-xl hover:bg-amber-100 transition border border-amber-200"
@@ -1956,7 +1949,8 @@ export default function App() {
                     }}
                     dangerouslySetInnerHTML={{ __html: renderDocumentHtml(selectedTerm.content || '', allTerms) }}
                   />
-                  <div className="text-xs text-slate-400 border-t border-slate-100 pt-4 flex justify-end">
+                  <div className="text-xs text-slate-400 border-t border-slate-100 pt-4 flex flex-wrap justify-between gap-2">
+                    <span>최종 작업자: <strong className="font-semibold text-slate-600">{selectedTerm.editor_name || '기록 없음'}</strong></span>
                     <span className="font-mono">최종 수정일: {selectedTerm.updated_at}</span>
                   </div>
                 </div>
@@ -2103,6 +2097,78 @@ export default function App() {
         )}
       </main>
 
+      {isAuthOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <form onSubmit={handleAuthSubmit} className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : authMode === 'register' ? '사용자 계정 만들기' : '최초 관리자 등록'}</h3><p className="mt-1 text-xs text-slate-500">계정 이름은 문서의 마지막 작업자와 변경 이력에 표시됩니다.</p></div>
+              <button type="button" onClick={() => setIsAuthOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
+            </div>
+            <div className="flex gap-2 rounded-xl bg-slate-100 p-1">
+              <button type="button" onClick={() => { setAuthMode('login'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>로그인</button>
+              <button type="button" onClick={() => { setAuthMode('register'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>회원가입</button>
+              <button type="button" onClick={() => { setAuthMode('admin'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'admin' ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-500'}`}>관리자 설정</button>
+            </div>
+            {authMode !== 'login' && <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">표시 이름<input required maxLength={24} value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} placeholder="문서에 표시할 이름" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>}
+            <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">아이디<input required minLength={3} maxLength={24} value={authUsername} onChange={event => setAuthUsername(event.target.value)} autoComplete="username" placeholder="영문·숫자·_ . -" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">비밀번호<input required minLength={10} maxLength={128} type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} placeholder="10자 이상" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
+            {authMode === 'admin' && <label className="flex flex-col gap-1 text-xs font-bold text-rose-700">Cloudflare 관리자 등록 키<input required type="password" value={adminSetupKey} onChange={event => setAdminSetupKey(event.target.value)} placeholder="Worker secret: ADMIN_SETUP_KEY" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>}
+            {authMode === 'admin' && <p className="rounded-lg bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">최초 관리자 계정은 Cloudflare Worker에 등록한 ADMIN_SETUP_KEY가 있어야 한 번만 만들 수 있습니다.</p>}
+            {authError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{authError}</p>}
+            <button type="submit" disabled={authBusy} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{authBusy ? '처리 중...' : authMode === 'login' ? '로그인' : authMode === 'register' ? '계정 만들기' : '관리자 계정 등록'}</button>
+          </form>
+        </div>
+      )}
+
+      {isFeedbackOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <form onSubmit={submitFeedback} className="flex w-full max-w-lg flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between"><div><h3 className="text-lg font-bold text-slate-900">피드백 / 오류 신고</h3><p className="mt-1 text-xs text-slate-500">신고자: {currentUser?.display_name || '로그인 필요'}</p></div><button type="button" onClick={() => setIsFeedbackOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
+            <textarea required minLength={5} maxLength={3000} rows={7} value={feedbackMessage} onChange={event => setFeedbackMessage(event.target.value)} placeholder="문제 상황이나 개선 의견을 자세히 적어주세요." className="w-full resize-y rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-800" />
+            <div className="flex items-center justify-between text-[11px] text-slate-400"><span>접수 내용은 관리자 계정에서만 확인할 수 있습니다.</span><span>{feedbackMessage.length}/3000</span></div>
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setIsFeedbackOpen(false)} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600">취소</button><button type="submit" disabled={feedbackBusy} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{feedbackBusy ? '접수 중...' : '신고 보내기'}</button></div>
+          </form>
+        </div>
+      )}
+
+      {isHistoryOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">문서 변경 이력</h3><p className="text-xs text-slate-500">작업자와 저장 당시 본문 스냅샷을 확인할 수 있습니다.</p></div><button type="button" onClick={() => setIsHistoryOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              {historyBusy && <p className="text-sm text-slate-500">변경 이력을 불러오는 중...</p>}
+              {!historyBusy && historyEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">저장된 변경 이력이 없습니다.</p>}
+              {historyEntries.map(entry => (
+                <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${entry.action === 'create' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{entry.action === 'create' ? '최초 작성' : '수정 저장'}</span><time className="text-[11px] text-slate-400">{entry.created_at}</time></div>
+                  <p className="mt-2 text-sm font-bold text-slate-800">{entry.title}</p>
+                  <p className="mt-1 text-xs text-emerald-700">작업자: {entry.editor_name}</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{(entry.content || '').slice(0, 700)}{entry.content.length > 700 ? '…' : ''}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isFeedbackInboxOpen && currentUser?.role === 'admin' && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">관리자 피드백 수신함</h3><p className="text-xs text-slate-500">등록된 신고 내용은 관리자 권한으로만 조회됩니다.</p></div><button type="button" onClick={() => setIsFeedbackInboxOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              {feedbackEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">접수된 피드백이 없습니다.</p>}
+              {feedbackEntries.map(entry => (
+                <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold text-slate-800">#{entry.id} · {entry.reporter_name}</span><span className="text-[11px] text-slate-400">{entry.created_at}</span></div>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{entry.message}</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-semibold text-slate-500">상태: {entry.status === 'new' ? '신규' : entry.status === 'reviewing' ? '확인 중' : '처리 완료'}</span><div className="flex gap-2"><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'reviewing')} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">확인 중</button><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'resolved')} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700">처리 완료</button></div></div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {isGraphModalOpen && (
         <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-1.5 sm:p-2">
           <div className="flex h-[98vh] max-h-[98vh] w-[99vw] max-w-none flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
@@ -2127,6 +2193,7 @@ export default function App() {
                   <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                     <div className="mb-3 flex flex-wrap gap-1.5">
                       <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold" style={{ color: getCategoryColor(graphPreviewTerm.category) }}>{graphPreviewTerm.category || '카테고리 없음'}</span>
+                      <span className="rounded-md border border-emerald-100 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">작업자: {graphPreviewTerm.editor_name || '기록 없음'}</span>
                       {parseTags(graphPreviewTerm.tags).map(tag => (
                         <span key={tag} className="rounded-md bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700">#{tag}</span>
                       ))}
