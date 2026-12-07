@@ -412,11 +412,10 @@ export default function App() {
   })
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'admin'>('login')
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [authUsername, setAuthUsername] = useState('')
   const [authDisplayName, setAuthDisplayName] = useState('')
   const [authPassword, setAuthPassword] = useState('')
-  const [adminSetupKey, setAdminSetupKey] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
@@ -679,7 +678,6 @@ export default function App() {
     setIsAuthOpen(false)
     setAuthError('')
     setAuthPassword('')
-    setAdminSetupKey('')
   }
 
   const handleAuthSubmit = async (event: React.FormEvent) => {
@@ -687,10 +685,9 @@ export default function App() {
     setAuthBusy(true)
     setAuthError('')
     try {
-      const endpoint = authMode === 'admin' ? '/api/auth/bootstrap-admin' : authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
       const body: Record<string, string> = { username: authUsername.trim(), password: authPassword }
-      if (authMode !== 'login') body.display_name = authDisplayName.trim()
-      if (authMode === 'admin') body.setup_key = adminSetupKey
+      if (authMode === 'register') body.display_name = authDisplayName.trim()
       const response = await fetch(`${API_BASE_URL}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `계정 요청에 실패했습니다. (${response.status})`)
@@ -2122,21 +2119,19 @@ export default function App() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
           <form onSubmit={handleAuthSubmit} className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : authMode === 'register' ? '사용자 계정 만들기' : '최초 관리자 등록'}</h3><p className="mt-1 text-xs text-slate-500">계정 이름은 문서의 마지막 작업자와 변경 이력에 표시됩니다.</p></div>
+              <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : '사용자 계정 만들기'}</h3><p className="mt-1 text-xs text-slate-500">계정 이름은 문서의 마지막 작업자와 변경 이력에 표시됩니다.</p></div>
               <button type="button" onClick={() => setIsAuthOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
             </div>
             <div className="flex gap-2 rounded-xl bg-slate-100 p-1">
               <button type="button" onClick={() => { setAuthMode('login'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>로그인</button>
               <button type="button" onClick={() => { setAuthMode('register'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>회원가입</button>
-              <button type="button" onClick={() => { setAuthMode('admin'); setAuthError('') }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${authMode === 'admin' ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-500'}`}>관리자 설정</button>
             </div>
             {authMode !== 'login' && <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">표시 이름<input required maxLength={24} value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} placeholder="문서에 표시할 이름" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>}
             <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">아이디<input required minLength={3} maxLength={24} value={authUsername} onChange={event => setAuthUsername(event.target.value)} autoComplete="username" placeholder="영문·숫자·_ . -" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">비밀번호<input required minLength={10} maxLength={128} type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} placeholder="10자 이상" className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>
-            {authMode === 'admin' && <label className="flex flex-col gap-1 text-xs font-bold text-rose-700">Cloudflare 관리자 등록 키<input required type="password" value={adminSetupKey} onChange={event => setAdminSetupKey(event.target.value)} placeholder="Worker secret: ADMIN_SETUP_KEY" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-normal text-slate-800" /></label>}
-            {authMode === 'admin' && <p className="rounded-lg bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">최초 관리자 계정은 Cloudflare Worker에 등록한 ADMIN_SETUP_KEY가 있어야 한 번만 만들 수 있습니다.</p>}
+            {authMode === 'login' && <p className="rounded-lg bg-blue-50 p-3 text-[11px] leading-relaxed text-blue-700">기본 관리자 계정은 서비스 초기화 시 자동으로 준비됩니다. 일반 사용자는 회원가입으로 계정을 만들 수 있습니다.</p>}
             {authError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{authError}</p>}
-            <button type="submit" disabled={authBusy} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{authBusy ? '처리 중...' : authMode === 'login' ? '로그인' : authMode === 'register' ? '계정 만들기' : '관리자 계정 등록'}</button>
+            <button type="submit" disabled={authBusy} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{authBusy ? '처리 중...' : authMode === 'login' ? '로그인' : '계정 만들기'}</button>
           </form>
         </div>
       )}
