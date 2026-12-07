@@ -1812,13 +1812,18 @@ export default function App() {
   const activeGraphLinks = currentView === 'edit'
     ? editLinkedSlugs
     : allTerms.find(term => term.slug === activeGraphSlug)?.linked_slugs || []
-  const normalizedListSearch = listSearchQuery.trim().toLocaleLowerCase()
-  const listCategoryOptions = [...new Set(allTerms.map(term => term.category?.trim() || '').filter((category, index, arr) => arr.indexOf(category) === index))].sort((a,b)=>a.localeCompare(b,'ko'))
-  const listTagOptions = [...new Set(allTerms.flatMap(term => parseTags(term.tags)))].sort((a,b)=>a.localeCompare(b,'ko'))
-  const listFilterSuggestions = [...listCategoryOptions.map(value => ({type:'category' as const,value})), ...listTagOptions.map(value => ({type:'tag' as const,value}))]
-    .filter(item => !normalizedListSearch || item.value.toLocaleLowerCase().includes(normalizedListSearch))
-    .filter(item => item.type === 'category' ? !selectedListCategories.includes(item.value) : !selectedListTags.includes(item.value))
-    .slice(0,12)
+  const listFacetCounts = useMemo(() => {
+    const categoryCounts = new Map<string, number>()
+    const tagCounts = new Map<string, number>()
+    allTerms.forEach(term => {
+      const category = term.category?.trim() || ''
+      if (category) categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1)
+      parseTags(term.tags).forEach(tag => tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1))
+    })
+    return { categoryCounts, tagCounts }
+  }, [allTerms])
+  const listCategoryOptions = [...listFacetCounts.categoryCounts.keys()].sort((a,b)=>a.localeCompare(b,'ko'))
+  const listTagOptions = [...listFacetCounts.tagCounts.keys()].sort((a,b)=>a.localeCompare(b,'ko'))
   const graphDisplayNodes = (currentView === 'detail' || currentView === 'edit') && activeGraphSlug
     ? nodes.filter(node => node.slug === activeGraphSlug || activeGraphLinks.includes(node.slug))
     : currentView === 'list'
@@ -1836,6 +1841,7 @@ export default function App() {
             <button type="button" onClick={goForward} disabled={!canGoForward} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="다음 화면으로" title="앞으로">→</button>
           </div>
           <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="text-xl font-extrabold text-blue-600 cursor-pointer">IoT Glossary</h1>
+          <button type="button" onClick={() => { setCurrentView('list'); setSearchQuery(''); setSelectedTerm(null); setGraphPreviewTerm(null); }} className="rounded-lg px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-100 hover:text-blue-600">모든 문서 보기</button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
@@ -1866,7 +1872,6 @@ export default function App() {
           ) : (
             <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
           )}
-          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); setSelectedTerm(null); setGraphPreviewTerm(null); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
           <button onClick={openCreateModal} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition">새 문서 생성</button>
         </div>
       </header>
@@ -2066,106 +2071,103 @@ export default function App() {
         )}
 
         {currentView === 'list' && (
-          <div className="w-full max-w-7xl flex gap-8 items-start justify-center">
-            {/* 모든 문서 목록 박스 */}
-            <div className="flex-1 bg-white p-8 rounded-2xl shadow-sm border border-slate-200 flex flex-col min-h-[750px]">
-              <div className="flex justify-between items-center border-b pb-4 mb-6">
-                <h2 className="text-2xl font-black text-slate-800">전체 문서 목록</h2>
-                <button
-                  onClick={() => setCurrentView('home')}
-                  className="text-sm bg-slate-100 text-slate-700 font-bold px-4 py-2 rounded-xl hover:bg-slate-200 transition"
-                >
-                  홈으로 돌아가기
-                </button>
-              </div>
-              <div className="mb-4 flex flex-col gap-3">
-                <div className="relative">
-                  <input
-                    value={listSearchQuery}
-                    onChange={e => setListSearchQuery(e.target.value)}
-                    onFocus={() => setIsListSearchFocused(true)}
-                    onBlur={() => setIsListSearchFocused(false)}
-                    placeholder="제목·카테고리·태그 검색 또는 필터 선택..."
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  {isListSearchFocused && listFilterSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-                      {listFilterSuggestions.map(item => (
-                        <button
-                          key={item.type + item.value}
-                          type="button"
-                          onMouseDown={event => event.preventDefault()}
-                          onClick={() => {
-                            item.type === 'category'
-                              ? setSelectedListCategories(values => values.includes(item.value) ? values : [...values, item.value])
-                              : setSelectedListTags(values => values.includes(item.value) ? values : [...values, item.value])
-                          }}
-                          className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-blue-50"
-                        >
-                          <span>{item.value || '카테고리 없음'}</span>
-                          <span className="text-[10px] text-slate-400">{item.type === 'category' ? '카테고리' : '태그'}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {(selectedListCategories.length>0||selectedListTags.length>0)&&<div className="flex flex-wrap gap-2">
-                  {selectedListCategories.map(category=><button key={'c'+category} onClick={()=>setSelectedListCategories(v=>v.filter(x=>x!==category))} className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700">카테고리: {category||'없음'} ×</button>)}
-                  {selectedListTags.map(tag=><button key={'t'+tag} onClick={()=>setSelectedListTags(v=>v.filter(x=>x!==tag))} className="rounded-full bg-violet-50 px-3 py-1 text-xs text-violet-700">태그: {tag} ×</button>)}
-                </div>}
-              </div>
-              <div className="flex items-center justify-between mb-3 text-xs text-slate-400">
-                <span>총 {filteredListTerms.length}개 문서</span>
-                {(selectedListCategories.length>0||selectedListTags.length>0||listSearchQuery)&&<button onClick={()=>{setSelectedListCategories([]);setSelectedListTags([]);setListSearchQuery('')}} className="font-semibold text-blue-600 hover:underline">필터 초기화</button>}
-              </div>
-              <div className="flex flex-col gap-3">
-                {filteredListTerms.map((term) => (
-                  <div
-                    key={term.id || term.slug}
-                    onClick={() => fetchTermDetail(term.slug)}
-                    className="p-4 bg-slate-50 hover:bg-blue-50 border border-slate-300 rounded-xl cursor-pointer transition flex justify-between items-center gap-4"
-                  >
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-slate-800 text-lg truncate">{term.title}</h3>
-                      <span className="text-xs text-slate-400 font-mono">slug: {term.slug}</span>
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {term.category && <span className="text-[11px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md">{term.category}</span>}
-                        {parseTags(term.tags).map(tag => <span key={tag} className="text-[11px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-md">#{tag}</span>)}
-                      </div>
-                    </div>
-                    <span className="text-xs text-blue-600 font-bold shrink-0">읽기 &rarr;</span>
-                  </div>
-                ))}
-                {filteredListTerms.length === 0 && (
-                  <p className="text-center text-slate-400 py-8">조건에 맞는 문서가 없습니다.</p>
+          <div className="w-full max-w-7xl flex flex-col items-stretch gap-5 lg:flex-row lg:items-start">
+            <aside className="w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:w-56">
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="text-sm font-black text-slate-800">필터</h2>
+                {(selectedListCategories.length > 0 || selectedListTags.length > 0 || listSearchQuery) && (
+                  <button type="button" onClick={() => { setSelectedListCategories([]); setSelectedListTags([]); setListSearchQuery('') }} className="text-[11px] font-semibold text-blue-600 hover:underline">초기화</button>
                 )}
               </div>
-            </div>
 
-            {/* 우측 그래프뷰 (sticky top-8 적용하여 스크롤 시 화면 고정) */}
-            <div className="w-[372px] bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center sticky top-8">
-              <div className="flex w-full items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-400">그래프뷰</span>
-                <button type="button" onClick={() => setIsGraphModalOpen(true)} className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-600 hover:bg-blue-50 hover:text-blue-700" aria-label="그래프 전체 화면">
-                  <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/><path d="M2 2l4 4M14 2l-4 4M14 14l-4-4M2 14l4-4"/></svg>
-                </button>
-              </div>
-              <div className="bg-slate-50 rounded-xl overflow-hidden border border-slate-100 cursor-grab active:cursor-grabbing">
-                <svg ref={minimapRef} width="340" height="340" className="w-[340px] h-[340px]"></svg>
-                <div className="w-full max-h-20 overflow-y-auto flex flex-wrap gap-x-3 gap-y-1 px-1 pt-2">
-                  {graphCategories.slice(0, 12).map(category => (
-                    <span key={category || '__uncategorized__'} className="inline-flex items-center gap-1 text-[10px] text-slate-500">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: getCategoryColor(category) }} />
-                      {category || '카테고리 없음'}
-                    </span>
+              <section className="mb-6">
+                <h3 className="mb-3 text-xs font-bold text-slate-500">카테고리</h3>
+                <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
+                  {listCategoryOptions.map(category => (
+                    <label key={category} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked={selectedListCategories.includes(category)} onChange={event => setSelectedListCategories(current => event.target.checked ? [...current, category] : current.filter(value => value !== category))} className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      <span className="min-w-0 flex-1 truncate">{category}</span>
+                      <span className="text-[10px] tabular-nums text-slate-400">{listFacetCounts.categoryCounts.get(category) || 0}</span>
+                    </label>
                   ))}
-                  {graphCategories.length > 12 && <span className="text-[10px] text-slate-400">외 {graphCategories.length - 12}개</span>}
+                  {listCategoryOptions.length === 0 && <p className="text-[11px] text-slate-400">등록된 카테고리가 없습니다.</p>}
                 </div>
+              </section>
+
+              <section>
+                <h3 className="mb-3 text-xs font-bold text-slate-500">태그</h3>
+                <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
+                  {listTagOptions.map(tag => (
+                    <label key={tag} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked={selectedListTags.includes(tag)} onChange={event => setSelectedListTags(current => event.target.checked ? [...current, tag] : current.filter(value => value !== tag))} className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                      <span className="min-w-0 flex-1 truncate">#{tag}</span>
+                      <span className="text-[10px] tabular-nums text-slate-400">{listFacetCounts.tagCounts.get(tag) || 0}</span>
+                    </label>
+                  ))}
+                  {listTagOptions.length === 0 && <p className="text-[11px] text-slate-400">등록된 태그가 없습니다.</p>}
+                </div>
+              </section>
+            </aside>
+
+            <section className="min-w-0 flex-1">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-black text-slate-900">전체 문서</h2>
+                  <p className="mt-1 text-xs text-slate-500">총 {filteredListTerms.length}개</p>
+                </div>
+                {(selectedListCategories.length > 0 || selectedListTags.length > 0) && (
+                  <div className="flex max-w-full flex-wrap gap-1.5">
+                    {selectedListCategories.map(category => <button key={category} type="button" onClick={() => setSelectedListCategories(items => items.filter(value => value !== category))} className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] text-blue-700">{category} ×</button>)}
+                    {selectedListTags.map(tag => <button key={tag} type="button" onClick={() => setSelectedListTags(items => items.filter(value => value !== tag))} className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] text-violet-700">#{tag} ×</button>)}
+                  </div>
+                )}
               </div>
-            </div>
+
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row">
+                <div className="relative min-w-0 flex-1">
+                  <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+                  <input value={listSearchQuery} onChange={event => setListSearchQuery(event.target.value)} placeholder="제목, 본문 요약, 카테고리, 태그, 동의어 검색..." className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <select value={listSortOrder} onChange={event => setListSortOrder(event.target.value as typeof listSortOrder)} className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="newest">최근 수정 순</option>
+                  <option value="oldest">오래된 수정 순</option>
+                  <option value="title">제목 가나다순</option>
+                </select>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="hidden grid-cols-[64px_minmax(0,1fr)_170px_150px_28px] items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-semibold text-slate-500 md:grid">
+                  <span>번호</span><span>문서</span><span>카테고리 / 태그</span><span>최근 수정</span><span />
+                </div>
+                {sortedListTerms.map((term, index) => (
+                  <button key={term.id || term.slug} type="button" onClick={() => void fetchTermDetail(term.slug)} className="grid w-full grid-cols-[42px_minmax(0,1fr)_22px] items-center gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-blue-50/70 md:grid-cols-[64px_minmax(0,1fr)_170px_150px_28px]">
+                    <span className="text-[11px] font-mono text-slate-400">No.{term.id || index + 1}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-slate-800">{term.title}</span>
+                      <span className="mt-1 block truncate text-[11px] text-slate-500">{getTermPreviewText(term.content).slice(0, 100) || term.slug}</span>
+                      {parseTags(term.aliases).length > 0 && <span className="mt-1 block truncate text-[10px] text-slate-400">동의어: {parseTags(term.aliases).join(', ')}</span>}
+                      <span className="mt-2 flex flex-wrap gap-1 md:hidden">
+                        {term.category && <span className="rounded-md border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600">{term.category}</span>}
+                        {parseTags(term.tags).map(tag => <span key={tag} className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">#{tag}</span>)}
+                      </span>
+                    </span>
+                    <span className="hidden min-w-0 md:block">
+                      {term.category && <span className="mb-1 block truncate rounded-full border border-slate-200 px-2 py-1 text-center text-[10px] text-slate-600">{term.category}</span>}
+                      <span className="block truncate text-[10px] text-slate-400">{parseTags(term.tags).map(tag => `#${tag}`).join(' ') || '태그 없음'}</span>
+                    </span>
+                    <span className="hidden text-[11px] tabular-nums text-slate-400 md:block">{formatKoreanDateTime(term.updated_at)}</span>
+                    <span className="text-right text-lg text-slate-400">›</span>
+                  </button>
+                ))}
+                {sortedListTerms.length === 0 && <p className="px-4 py-12 text-center text-sm text-slate-400">조건에 맞는 문서가 없습니다.</p>}
+              </div>
+              <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+                <span>전체 {filteredListTerms.length}개 문서</span>
+                <button type="button" onClick={() => setCurrentView('home')} className="font-semibold hover:text-blue-600">홈으로 돌아가기</button>
+              </div>
+            </section>
           </div>
         )}
-
         {(currentView === 'detail' || currentView === 'edit') && (
           <div className="w-full max-w-7xl flex gap-8 items-start justify-center">
             {/* 메인 컨텐츠 박스 */}
