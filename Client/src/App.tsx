@@ -98,6 +98,21 @@ const escapeHtml = (value: string) => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;')
 
+const formatKoreanDateTime = (value?: string | null) => {
+  if (!value) return '기록 없음'
+  const normalized = value.trim().replace(' ', 'T')
+  // Cloudflare D1의 구형 CURRENT_TIMESTAMP 문자열은 UTC로 간주하고, ISO 문자열은 명시된 시간대를 존중한다.
+  const hasTimeZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalized)
+  const date = new Date(hasTimeZone ? normalized : `${normalized}Z`)
+  if (!Number.isFinite(date.getTime())) return value
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date)
+  const part = (type: string) => parts.find(item => item.type === type)?.value || '00'
+  return `${part('year')}.${part('month')}.${part('day')} ${part('hour')}:${part('minute')}`
+}
+
 const safeExternalUrl = (value: string) => {
   const normalized = value.startsWith('www.') ? `https://${value}` : value
   return /^(https?:\/\/|data:image\/(png|jpeg|gif|webp|svg\+xml);base64,)/i.test(normalized) ? normalized : ''
@@ -354,6 +369,9 @@ export default function App() {
   const editorRef = useRef<HTMLDivElement | null>(null)
   const editorRangeRef = useRef<Range | null>(null)
   const graphPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
+  const accountMenuRef = useRef<HTMLDivElement | null>(null)
+  const historyIndexRef = useRef(0)
+  const maxHistoryIndexRef = useRef(0)
 
   const [nodes, setNodes] = useState<Node[]>([])
   const [links, setLinks] = useState<Link[]>([])
@@ -370,6 +388,8 @@ export default function App() {
   // 화면 뷰 상태 ('home' | 'list' | 'detail' | 'edit')
   const [currentView, setCurrentView] = useState<'home' | 'list' | 'detail' | 'edit'>('home')
   const [previousView, setPreviousView] = useState<'home' | 'list'>('home')
+  const [canGoBack, setCanGoBack] = useState(false)
+  const [canGoForward, setCanGoForward] = useState(false)
   const skipNextHistoryPushRef = useRef(false)
   const lastHistoryKeyRef = useRef('home:')
   
@@ -411,6 +431,7 @@ export default function App() {
     try { return localStorage.getItem('iot_auth_token') || '' } catch { return '' }
   })
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null)
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [authUsername, setAuthUsername] = useState('')
@@ -504,6 +525,22 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!isAccountMenuOpen) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as globalThis.Node)) setIsAccountMenuOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsAccountMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', closeOnOutsidePointer)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutsidePointer)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [isAccountMenuOpen])
+
+  useEffect(() => {
     if (!authToken) { setCurrentUser(null); return }
     let active = true
     fetch(`${API_BASE_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
@@ -524,12 +561,26 @@ export default function App() {
 
   useEffect(() => {
     if (!window.history.state?.iotGlossary) {
-      window.history.replaceState({ iotGlossary: true, view: 'home', slug: '' }, '', window.location.pathname + window.location.search)
+      window.history.replaceState({ iotGlossary: true, view: 'home', slug: '', historyIndex: 0 }, '', window.location.pathname + window.location.search)
+    } else if (!Number.isInteger(window.history.state.historyIndex)) {
+      window.history.replaceState({ ...window.history.state, historyIndex: 0 }, '', window.location.pathname + window.location.search)
     }
+    const initialIndex = Number(window.history.state?.historyIndex) || 0
+    historyIndexRef.current = initialIndex
+    maxHistoryIndexRef.current = Math.max(initialIndex, Number(window.history.state?.historyMaxIndex) || initialIndex)
+    setCanGoBack(initialIndex > 0)
+    setCanGoForward(initialIndex < maxHistoryIndexRef.current)
+
     const handlePopState = (event: PopStateEvent) => {
       const route = event.state
       skipNextHistoryPushRef.current = true
       if (route?.iotGlossary) {
+        const nextIndex = Number.isInteger(route.historyIndex)
+          ? Number(route.historyIndex)
+          : Math.max(0, historyIndexRef.current - 1)
+        historyIndexRef.current = nextIndex
+        setCanGoBack(nextIndex > 0)
+        setCanGoForward(nextIndex < maxHistoryIndexRef.current)
         const view = ['home', 'list', 'detail', 'edit'].includes(route.view) ? route.view as typeof currentView : 'home'
         lastHistoryKeyRef.current = `${view}:${route.slug || ''}`
         if (view === 'detail' && route.slug) void fetchTermDetail(String(route.slug))
@@ -538,13 +589,16 @@ export default function App() {
           if (view !== 'detail') setSelectedTerm(null)
         }
       } else {
+        historyIndexRef.current = 0
+        setCanGoBack(false)
+        setCanGoForward(maxHistoryIndexRef.current > 0)
         lastHistoryKeyRef.current = 'home:'
         setCurrentView('home')
         setSelectedTerm(null)
       }
     }
     const handleMouseBack = (event: MouseEvent) => {
-      if (event.button === 3 && window.history.state?.iotGlossary) {
+      if (event.button === 3 && window.history.state?.iotGlossary && historyIndexRef.current > 0) {
         event.preventDefault()
         window.history.back()
       }
@@ -567,7 +621,12 @@ export default function App() {
     }
     if (lastHistoryKeyRef.current === key) return
     lastHistoryKeyRef.current = key
-    window.history.pushState({ iotGlossary: true, view: currentView, slug }, '', slug ? `?term=${encodeURIComponent(slug)}` : window.location.pathname)
+    const nextIndex = historyIndexRef.current + 1
+    historyIndexRef.current = nextIndex
+    maxHistoryIndexRef.current = nextIndex
+    setCanGoBack(nextIndex > 0)
+    setCanGoForward(false)
+    window.history.pushState({ iotGlossary: true, view: currentView, slug, historyIndex: nextIndex, historyMaxIndex: nextIndex }, '', slug ? `?term=${encodeURIComponent(slug)}` : window.location.pathname)
   }, [currentView, selectedTerm?.slug, editSlug])
 
   // 삭제 확인 모달이 열리면 삭제 버튼에 포커스를 둔다. 키보드 사용자는 Enter로 확인할 수 있다.
@@ -665,9 +724,13 @@ export default function App() {
 
   const goBack = () => {
     if (currentView === 'edit' && isNewDraft) { void handleCancelEdit(); return }
-    if (currentView !== 'home' && window.history.state?.iotGlossary && window.history.length > 1) { window.history.back(); return }
+    if (historyIndexRef.current > 0 && window.history.state?.iotGlossary) { window.history.back(); return }
     if (currentView === 'detail' || currentView === 'edit') setCurrentView(previousView)
     else setCurrentView('home')
+  }
+
+  const goForward = () => {
+    if (historyIndexRef.current < maxHistoryIndexRef.current) window.history.forward()
   }
 
   const completeLogin = (data: any) => {
@@ -701,6 +764,7 @@ export default function App() {
     try { await apiFetch('/api/auth/logout', { method: 'POST' }) } catch {}
     setAuthToken('')
     setCurrentUser(null)
+    setIsAccountMenuOpen(false)
     try { localStorage.removeItem('iot_auth_token') } catch {}
   }
 
@@ -806,7 +870,7 @@ export default function App() {
     const height = isGraphModalOpen ? Math.max(680, Math.round(graphBounds.height)) : 340
     if (isGraphModalOpen) graphElement.setAttribute('viewBox', `0 0 ${width} ${height}`)
     else graphElement.removeAttribute('viewBox')
-    const activeSlug = selectedTerm?.slug || editSlug
+    const activeSlug = isGraphModalOpen && graphPreviewTerm ? graphPreviewTerm.slug : selectedTerm?.slug || editSlug
     let relevantNodes = nodes
     let relevantLinks = links
 
@@ -1030,6 +1094,16 @@ export default function App() {
         })
       )
 
+    // 선택한 문서 노드는 그래프에서 골드색 외곽 링으로 구분한다.
+    nodeGroups.filter((d: Node) => d.slug === activeSlug).append('circle')
+      .attr('class', 'selected-node-halo')
+      .attr('r', NODE_RADIUS + 7)
+      .attr('fill', 'none')
+      .attr('stroke', '#f59e0b')
+      .attr('stroke-width', 3)
+      .attr('stroke-opacity', 0.95)
+      .style('pointer-events', 'none')
+
     // 눈에 보이는 원보다 큰 투명 원을 먼저 두어 클릭 가능한 영역을 확보한다.
     nodeGroups.append('circle')
       .attr('r', NODE_RADIUS + 8)
@@ -1039,8 +1113,8 @@ export default function App() {
     const nodeCircles = nodeGroups.append('circle')
       .attr('r', NODE_RADIUS)
       .attr('fill', (d: Node) => getCategoryColor(d.category))
-      .attr('stroke', (d: Node) => d.slug === activeSlug ? '#94a3b8' : '#ffffff')
-      .attr('stroke-width', (d: Node) => d.slug === activeSlug ? 2.25 : 1.75)
+      .attr('stroke', (d: Node) => d.slug === activeSlug ? '#f59e0b' : '#ffffff')
+      .attr('stroke-width', (d: Node) => d.slug === activeSlug ? 3.25 : 1.75)
     if (!veryLargeGraph) {
       nodeCircles.append('title')
         .text((d: Node) => `${d.title} · ${d.category || '카테고리 없음'}`)
@@ -1154,7 +1228,7 @@ export default function App() {
       svg.on('click.graph-node', null)
       svg.selectAll('*').remove()
     }
-  }, [nodes, links, currentView, selectedTerm?.slug, editSlug, editLinkedSlugs, allTerms, categoryColorMap, categoryFilter, filteredListSlugs, isGraphModalOpen])
+  }, [nodes, links, currentView, selectedTerm?.slug, graphPreviewTerm?.slug, editSlug, editLinkedSlugs, allTerms, categoryColorMap, categoryFilter, filteredListSlugs, isGraphModalOpen])
 
   // 내용 작성 탭 진입 시점에 정식 노드 생성
   const handleProceedToEdit = async (e?: React.FormEvent) => {
@@ -1659,7 +1733,7 @@ export default function App() {
     setCreateTagSearch('')
   }
   const metaTagChoices = getTagSuggestions(tempCategory, metaTagSearch, metaSelectedTags)
-  const activeGraphSlug = currentView === 'edit' ? editSlug : selectedTerm?.slug || ''
+  const activeGraphSlug = currentView === 'edit' ? editSlug : (isGraphModalOpen && graphPreviewTerm ? graphPreviewTerm.slug : selectedTerm?.slug || '')
   const activeGraphLinks = currentView === 'edit'
     ? editLinkedSlugs
     : allTerms.find(term => term.slug === activeGraphSlug)?.linked_slugs || []
@@ -1681,15 +1755,14 @@ export default function App() {
     <div data-app-theme={isDarkMode ? 'dark' : 'light'} className="app-shell flex flex-col w-screen h-screen bg-slate-100 font-sans overflow-hidden">
       {/* 상단 네비게이션바 */}
       <header className="flex flex-wrap justify-between items-center gap-3 px-5 py-3 bg-white border-b border-slate-200 shadow-sm shrink-0">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={goBack} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100" aria-label="이전 화면으로">← 뒤로</button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={goBack} disabled={!canGoBack && !(currentView === 'detail' || currentView === 'edit')} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="이전 화면으로" title="뒤로">←</button>
+            <button type="button" onClick={goForward} disabled={!canGoForward} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="다음 화면으로" title="앞으로">→</button>
+          </div>
           <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="text-xl font-extrabold text-blue-600 cursor-pointer">IoT Glossary</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
-          <button onClick={() => setIsDarkMode(value => !value)} aria-label={isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환'} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-100">
-            {isDarkMode ? '☀️ 라이트 모드' : '🌙 다크 모드'}
-          </button>
           <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
           {currentUser?.role === 'admin' && (
             <>
@@ -1698,13 +1771,30 @@ export default function App() {
             </>
           )}
           {currentUser ? (
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <span className="text-xs font-bold text-slate-700">{currentUser.display_name}{currentUser.role === 'admin' ? ' · 관리자' : ''}</span>
-              <button type="button" onClick={() => void handleLogout()} className="text-xs font-semibold text-slate-500 hover:text-rose-600">로그아웃</button>
+            <div ref={accountMenuRef} className="relative">
+              <button type="button" onClick={() => setIsAccountMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={isAccountMenuOpen} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">
+                {currentUser.username}{currentUser.role === 'admin' ? ' · 관리자' : ''} <span className="ml-1 text-slate-400">⌄</span>
+              </button>
+              {isAccountMenuOpen && (
+                <div role="menu" className="absolute right-0 top-full z-[90] mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                  <div className="border-b border-slate-100 pb-2">
+                    <p className="text-xs font-bold text-slate-800">계정 설정</p>
+                    <p className="mt-1 truncate text-[11px] text-slate-500">{currentUser.display_name} · @{currentUser.username}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <span className="text-xs font-semibold text-slate-700">다크 모드</span>
+                    <button type="button" role="switch" aria-checked={isDarkMode} aria-label="다크 모드 설정" onClick={() => setIsDarkMode(value => !value)} className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${isDarkMode ? 'bg-blue-600' : 'bg-slate-300'}`}>
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${isDarkMode ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                    </button>
+                  </div>
+                  <button type="button" role="menuitem" onClick={() => void handleLogout()} className="w-full rounded-lg border-t border-slate-100 pt-2 text-left text-xs font-semibold text-slate-500 hover:text-rose-600">로그아웃</button>
+                </div>
+              )}
             </div>
           ) : (
             <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
           )}
+          <button onClick={() => { setCurrentView('list'); setSearchQuery(''); }} className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">모든 문서 보기</button>
           <button onClick={openCreateModal} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition">새 문서 생성</button>
         </div>
       </header>
@@ -1969,7 +2059,7 @@ export default function App() {
                   />
                   <div className="text-xs text-slate-400 border-t border-slate-100 pt-4 flex flex-wrap justify-between gap-2">
                     <span>최종 작업자: <strong className="font-semibold text-slate-600">{selectedTerm.editor_name || '기록 없음'}</strong></span>
-                    <span className="font-mono">최종 수정일: {selectedTerm.updated_at}</span>
+                    <span className="font-mono">최종 수정일: {formatKoreanDateTime(selectedTerm.updated_at)}</span>
                   </div>
                 </div>
               )}
@@ -2156,7 +2246,7 @@ export default function App() {
               {!historyBusy && historyEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">저장된 변경 이력이 없습니다.</p>}
               {historyEntries.map(entry => (
                 <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${entry.action === 'create' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{entry.action === 'create' ? '최초 작성' : '수정 저장'}</span><time className="text-[11px] text-slate-400">{entry.created_at}</time></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${entry.action === 'create' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{entry.action === 'create' ? '최초 작성' : '수정 저장'}</span><time className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</time></div>
                   <p className="mt-2 text-sm font-bold text-slate-800">{entry.title}</p>
                   <p className="mt-1 text-xs text-emerald-700">작업자: {entry.editor_name}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{(entry.content || '').slice(0, 700)}{entry.content.length > 700 ? '…' : ''}</p>
@@ -2175,7 +2265,7 @@ export default function App() {
               {feedbackEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">접수된 피드백이 없습니다.</p>}
               {feedbackEntries.map(entry => (
                 <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold text-slate-800">#{entry.id} · {entry.reporter_name}</span><span className="text-[11px] text-slate-400">{entry.created_at}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold text-slate-800">#{entry.id} · {entry.reporter_name}</span><span className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</span></div>
                   <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{entry.message}</p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-semibold text-slate-500">상태: {entry.status === 'new' ? '신규' : entry.status === 'reviewing' ? '확인 중' : '처리 완료'}</span><div className="flex gap-2"><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'reviewing')} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">확인 중</button><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'resolved')} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700">처리 완료</button></div></div>
                 </article>
