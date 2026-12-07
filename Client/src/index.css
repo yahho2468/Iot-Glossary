@@ -197,3 +197,215 @@ html[data-app-theme="dark"] .app-shell .prose h6 {
     max-height: none;
   }
 }
+
+/* 명확한 hover 상태: 다크 테마에서 선택 항목이 회색 안개처럼 흐려지지 않도록 대비를 고정 */
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-"]:hover {
+  filter: none !important;
+  opacity: 1 !important;
+  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 18%);
+}
+
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-50"]:hover {
+  background-color: #26354b !important;
+  color: #f8fafc !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-100"]:hover {
+  background-color: #33445d !important;
+  color: #f8fafc !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-200"]:hover {
+  background-color: #40516b !important;
+  color: #ffffff !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-50"]:hover {
+  background-color: #1e416b !important;
+  color: #eff6ff !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-100"]:hover {
+  background-color: #285486 !important;
+  color: #ffffff !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-violet-100"]:hover {
+  background-color: #49356d !important;
+  color: #f5f3ff !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-rose-100"]:hover {
+  background-color: #663247 !important;
+  color: #fff1f2 !important;
+}
+html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
+  background-color: #1d554a !important;
+  color: #ecfdf5 !important;
+}
+
+/* 읽기 화면의 Markdown 블록 스타일 */
+.app-shell .prose :not(pre) > code,
+.app-shell .prose p > code,
+.app-shell .prose li > code {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.35rem;
+  background: #eff6ff;
+  color: #9d174d;
+  padding: 0.12rem 0.35rem;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+.app-shell .prose blockquote {
+  margin: 1rem 0;
+  border-left: 4px solid #64748b;
+  border-radius: 0 0.65rem 0.65rem 0;
+  background: #f1f5f9;
+  padding: 0.65rem 1rem;
+  color: #475569;
+}
+
+.app-shell .prose ul {
+  list-style: disc;
+  padding-left: 1.6rem;
+  margin: 0.65rem 0;
+}
+.app-shell .prose ol {
+  list-style: decimal;
+  padding-left: 1.6rem;
+  margin: 0.65rem 0;
+}
+.app-shell .prose li {
+  margin: 0.25rem 0;
+}
+.app-shell .prose .markdown-task-item {
+  list-style: none;
+  margin-left: -1.2rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.app-shell .prose .markdown-task-item input {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
+  accent-color: #2563eb;
+}
+
+/* 저장된 코드 블록: 코드 입력 탭 헤더, 프레임, 구문 강조 */
+.markdown-code-panel {
+  overflow: hidden;
+  margin: 1.1rem 0;
+  border: 1px solid #475569;
+  border-radius: 0.85rem;
+  background: #0b1220;
+  color: #e2e8f0;
+  box-shadow: 0 8px 22px rgb(15 23 42 / 12%);
+}
+.markdown-code-toolbar,
+.markdown-editor-code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.55rem;
+  border-bottom: 1px solid #334155;
+  background: #172235;
+  padding: 0.45rem 0.8rem;
+  color: #e2e8f0;
+}
+.markdown-code-tab-label,
+.markdown-editor-code-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+}
+.markdown-code-tab-label::before,
+.markdown-editor-code-label::before {
+  content: "";
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgb(56 189 248 / 15%);
+}
+.markdown-code-language,
+.markdown-editor-code-language {
+  max-width: 9rem;
+  border: 1px solid #475569;
+  border-radius: 0.4rem;
+  background: #263449;
+  color: #cbd5e1;
+  padding: 0.2rem 0.45rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+}
+.markdown-code-panel pre {
+  overflow-x: auto;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #0b1220 !important;
+  padding: 1rem 1.1rem !important;
+  color: #e2e8f0 !important;
+  tab-size: 2;
+}
+.markdown-code-panel pre code {
+  border: 0 !important;
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  padding: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.83rem !important;
+  line-height: 1.7;
+  white-space: pre;
+}
+.code-token-comment { color: #94a3b8; font-style: italic; }
+.code-token-string { color: #86efac; }
+.code-token-number { color: #fbbf24; }
+.code-token-keyword { color: #93c5fd; font-weight: 650; }
+
+/* 편집 화면의 /codeblock 전용 코드 입력 패널 */
+.markdown-editor-code-panel {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  margin: 0.8rem 0;
+  border: 1px solid #64748b;
+  border-radius: 0.85rem;
+  background: #0b1220;
+  box-shadow: 0 0 0 2px rgb(59 130 246 / 8%);
+}
+.markdown-editor-code-input {
+  display: block;
+  width: 100%;
+  min-height: 10rem;
+  resize: vertical;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: none;
+  background: #0b1220 !important;
+  color: #dbeafe !important;
+  caret-color: #7dd3fc !important;
+  padding: 1rem 1.1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  tab-size: 2;
+  white-space: pre;
+}
+.markdown-editor-code-input::placeholder {
+  color: #64748b !important;
+}
+
+html[data-app-theme="dark"] .app-shell .prose blockquote {
+  border-left-color: #60a5fa;
+  background: #17263b;
+  color: #cbd5e1;
+}
+html[data-app-theme="dark"] .app-shell .prose :not(pre) > code,
+html[data-app-theme="dark"] .app-shell .prose p > code,
+html[data-app-theme="dark"] .app-shell .prose li > code {
+  border-color: #475569;
+  background: #263449;
+  color: #f9a8d4;
+}
