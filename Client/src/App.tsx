@@ -850,7 +850,7 @@ export default function App() {
   useEffect(() => {
     if (currentView !== 'edit' || !editorRef.current) return
     const editor = editorRef.current
-    editor.textContent = editContent || ''
+    hydrateMarkdownEditor(editor, editContent || '')
     editor.focus()
     const selection = window.getSelection()
     if (selection) {
@@ -1497,7 +1497,7 @@ export default function App() {
     if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 저장하려면 먼저 로그인해주세요.'); return }
 
     try {
-      const content = editorRef.current?.innerText ?? editContent
+      const content = editorRef.current ? serializeMarkdownEditor(editorRef.current) : editContent
       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
       const res = await apiFetch('/api/terms', {
         method: 'POST',
@@ -1678,7 +1678,7 @@ export default function App() {
   }
 
   const updateEditorContent = () => {
-    if (editorRef.current) setEditContent(editorRef.current.innerHTML)
+    if (editorRef.current) setEditContent(serializeMarkdownEditor(editorRef.current))
     rememberEditorSelection()
   }
 
@@ -1687,7 +1687,9 @@ export default function App() {
     if (!editor) return
     editor.focus()
     const selection = window.getSelection()
-    let range = editorRangeRef.current?.cloneRange() || (selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null)
+    const liveRange = selection?.rangeCount ? selection.getRangeAt(0) : null
+    const currentRange = liveRange && editor.contains(liveRange.commonAncestorContainer) ? liveRange.cloneRange() : null
+    let range = currentRange || editorRangeRef.current?.cloneRange() || null
     if (!range || !editor.contains(range.commonAncestorContainer)) {
       range = document.createRange()
       range.selectNodeContents(editor)
@@ -1702,7 +1704,7 @@ export default function App() {
     selection?.removeAllRanges()
     selection?.addRange(range)
     editorRangeRef.current = range.cloneRange()
-    setEditContent(editor.innerHTML)
+    setEditContent(serializeMarkdownEditor(editor))
   }
 
   const insertPlainTextAtEditorCursor = (value: string) => {
@@ -1750,7 +1752,7 @@ export default function App() {
       selection.addRange(range)
       editorRangeRef.current = range.cloneRange()
     }
-    setEditContent(editor.innerText)
+    setEditContent(serializeMarkdownEditor(editor))
     return true
   }
 
@@ -1818,7 +1820,7 @@ export default function App() {
     { key: 'italic', label: '기울임', description: '기울인 텍스트', insert: '*기울임*', caret: 1 },
     { key: 'strike', label: '취소선', description: '취소선 텍스트', insert: '~~취소선~~', caret: 2 },
     { key: 'code', label: '인라인 코드', description: '짧은 코드', insert: '`코드`', caret: 1 },
-    { key: 'codeblock', label: '코드 블록', description: '여러 줄 코드', insert: '```\n코드\n```', caret: 4 },
+    { key: 'codeblock', label: '코드 블록', description: '코드 입력 탭 삽입', insert: '', caret: 0 },
     { key: 'quote', label: '인용문', description: '인용 문단', insert: '> ', caret: 2 },
     { key: 'ul', label: '글머리 기호', description: '순서 없는 목록', insert: '- ', caret: 2 },
     { key: 'ol', label: '번호 목록', description: '순서 있는 목록', insert: '1. ', caret: 3 },
@@ -2539,7 +2541,6 @@ export default function App() {
                     <div className="flex justify-between items-center">
                       <div className="flex flex-col gap-0.5">
                         <label className="block text-xs font-bold text-slate-500 uppercase">본문 내용</label>
-                        <span className="text-[10px] text-slate-400">새 줄에서 / 입력 → 추천 명령 선택 → Tab으로 삽입합니다. [[ 입력으로 문서도 연결할 수 있습니다.</span>
                       </div>
                       <input
                         type="file"
@@ -2999,7 +3000,7 @@ export default function App() {
                       return
                     }
                     try {
-                      const content = editorRef.current?.innerText ?? editContent
+                      const content = editorRef.current ? serializeMarkdownEditor(editorRef.current) : editContent
                       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
                       const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), aliases: parseTags(tempAliasesText), linked_slugs: linkedSlugs }) })
                       if (!saveRes.ok) { const data = await saveRes.json().catch(() => ({})); throw new Error(data.error || `설정을 저장하지 못했습니다. (${saveRes.status})`) }
