@@ -429,6 +429,7 @@ export default function App() {
   const [wikiLinkQuery, setWikiLinkQuery] = useState<string | null>(null)
   const [wikiLinkPosition, setWikiLinkPosition] = useState<{ top: number; left: number } | null>(null)
   const [markdownQuery, setMarkdownQuery] = useState<string | null>(null)
+  const markdownQueryRef = useRef<string | null>(null)
   const [markdownPosition, setMarkdownPosition] = useState<{ top: number; left: number } | null>(null)
   const [markdownSelectedIndex, setMarkdownSelectedIndex] = useState(0)
   const [adminTab, setAdminTab] = useState<'load-test' | 'feedback' | 'deletions'>('load-test')
@@ -1729,8 +1730,10 @@ export default function App() {
       ? caretRect.bottom + 8
       : Math.max(12, caretRect.top - 230)
     setMarkdownPosition({ top, left })
-    setMarkdownSelectedIndex(0)
-    setMarkdownQuery(match[1].toLocaleLowerCase())
+    const nextMarkdownQuery = match[1].toLocaleLowerCase()
+    if (markdownQueryRef.current !== nextMarkdownQuery) setMarkdownSelectedIndex(0)
+    markdownQueryRef.current = nextMarkdownQuery
+    setMarkdownQuery(nextMarkdownQuery)
     setWikiLinkQuery(null)
     setWikiLinkPosition(null)
   }
@@ -1746,6 +1749,7 @@ export default function App() {
     const lineStart = before.lastIndexOf('\n') + 1
     if (!/^\/[a-z0-9-]*$/i.test(before.slice(lineStart))) return
     replaceEditorTextToken(textNode, lineStart, range.startOffset, document.createTextNode(item.insert), item.caret)
+    markdownQueryRef.current = null
     setMarkdownQuery(null)
     setMarkdownPosition(null)
     setWikiLinkQuery(null)
@@ -1757,6 +1761,7 @@ export default function App() {
     if (markdownQuery !== null) {
       if (event.key === 'Escape') {
         event.preventDefault()
+        markdownQueryRef.current = null
         setMarkdownQuery(null)
         setMarkdownPosition(null)
         return
