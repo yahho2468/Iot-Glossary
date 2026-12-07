@@ -1861,7 +1861,7 @@ export default function App() {
     { key: 'divider', label: '구분선', description: '수평 구분선', insert: '---\n', caret: 4 },
   ]
 
-  const visibleMarkdownOptions = markdownAutocompleteOptions.filter(item => item.key.includes(markdownQuery || '')).slice(0, 10)
+  const visibleMarkdownOptions = markdownAutocompleteOptions.filter(item => item.key.includes(markdownQuery || ''))
 
   const updateMarkdownQueryAtCaret = () => {
     const editor = editorRef.current
