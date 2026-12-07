@@ -1313,15 +1313,7 @@ export default function App() {
         })
       )
 
-    // 선택한 문서 노드는 그래프에서 골드색 외곽 링으로 구분한다.
-    nodeGroups.filter((d: Node) => d.slug === activeSlug).append('circle')
-      .attr('class', 'selected-node-halo')
-      .attr('r', NODE_RADIUS + 7)
-      .attr('fill', 'none')
-      .attr('stroke', '#f59e0b')
-      .attr('stroke-width', 3)
-      .attr('stroke-opacity', 0.95)
-      .style('pointer-events', 'none')
+    // 선택한 문서 노드는 노드 자체의 굵은 흰색 테두리 한 줄로 구분한다.
 
     // 눈에 보이는 원보다 큰 투명 원을 먼저 두어 클릭 가능한 영역을 확보한다.
     nodeGroups.append('circle')
@@ -1332,8 +1324,8 @@ export default function App() {
     const nodeCircles = nodeGroups.append('circle')
       .attr('r', NODE_RADIUS)
       .attr('fill', (d: Node) => getCategoryColor(d.category))
-      .attr('stroke', (d: Node) => d.slug === activeSlug ? '#f59e0b' : '#ffffff')
-      .attr('stroke-width', (d: Node) => d.slug === activeSlug ? 3.25 : 1.75)
+      .attr('stroke', '#ffffff')
+      .attr('stroke-width', (d: Node) => d.slug === activeSlug ? 4 : 1.75)
     if (!veryLargeGraph) {
       nodeCircles.append('title')
         .text((d: Node) => `${d.title} · ${d.category || '카테고리 없음'}`)
