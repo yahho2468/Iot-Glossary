@@ -1579,14 +1579,14 @@ export default function App() {
     if (!selectedTerm) return
 
     const lineIndex = Number(checkbox.dataset.taskLine)
-    const sourceLines = selectedTerm.content.replace(/\\r\\n?/g, '\\n').split('\\n')
+    const sourceLines = selectedTerm.content.replace(/\r\n?/g, '\n').split('\n')
     if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= sourceLines.length) {
       checkbox.checked = !checkbox.checked
       showErrorTab('할 일 항목의 원본 위치를 찾을 수 없습니다.')
       return
     }
     const taskLine = sourceLines[lineIndex]
-    const taskMatch = taskLine.match(/^(\\s*(?:[-*+]|\\d+[.)])\\s+\\[)([ xX])(\\]\\s+.*)$/)
+    const taskMatch = taskLine.match(/^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s+.*)$/)
     if (!taskMatch) {
       checkbox.checked = !checkbox.checked
       showErrorTab('이 할 일 항목의 Markdown 형식을 확인할 수 없습니다.')
@@ -1595,7 +1595,7 @@ export default function App() {
 
     const nextChecked = checkbox.checked
     sourceLines[lineIndex] = `${taskMatch[1]}${nextChecked ? 'x' : ' '}${taskMatch[3]}`
-    const nextContent = sourceLines.join('\\n')
+    const nextContent = sourceLines.join('\n')
     taskToggleBusyRef.current = true
     try {
       const response = await apiFetch('/api/terms', {
