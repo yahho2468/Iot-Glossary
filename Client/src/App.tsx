@@ -39,6 +39,7 @@ interface TermDetail {
 type AppUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
 type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
 type FeedbackEntry = { id: number; user_id: number; reporter_name: string; message: string; status: 'new' | 'reviewing' | 'resolved'; created_at: string }
+type DocumentDeletionLog = { id: number; term_slug: string; term_title: string; deleted_by_user_id: number | null; deleted_by_name: string; deleted_at: string }
 
 const NODE_RADIUS = 14
 
@@ -386,7 +387,7 @@ export default function App() {
   })
   
   // 화면 뷰 상태 ('home' | 'list' | 'detail' | 'edit')
-  const [currentView, setCurrentView] = useState<'home' | 'list' | 'detail' | 'edit'>('home')
+  const [currentView, setCurrentView] = useState<'home' | 'list' | 'detail' | 'edit' | 'admin'>('home')
   const [previousView, setPreviousView] = useState<'home' | 'list'>('home')
   const [canGoBack, setCanGoBack] = useState(false)
   const [canGoForward, setCanGoForward] = useState(false)
@@ -421,7 +422,7 @@ export default function App() {
   const [graphPreviewTerm, setGraphPreviewTerm] = useState<TermDetail | null>(null)
   const [wikiLinkQuery, setWikiLinkQuery] = useState<string | null>(null)
   const [wikiLinkPosition, setWikiLinkPosition] = useState<{ top: number; left: number } | null>(null)
-  const [isTestToolsOpen, setIsTestToolsOpen] = useState(false)
+  const [adminTab, setAdminTab] = useState<'load-test' | 'feedback' | 'deletions'>('load-test')
   const [testNodeCount, setTestNodeCount] = useState('100')
   const [isTestNodeBusy, setIsTestNodeBusy] = useState(false)
   const [testNodeFeedback, setTestNodeFeedback] = useState('')
@@ -442,8 +443,9 @@ export default function App() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
   const [feedbackBusy, setFeedbackBusy] = useState(false)
-  const [isFeedbackInboxOpen, setIsFeedbackInboxOpen] = useState(false)
   const [feedbackEntries, setFeedbackEntries] = useState<FeedbackEntry[]>([])
+  const [deletionLogEntries, setDeletionLogEntries] = useState<DocumentDeletionLog[]>([])
+  const [deletionLogsBusy, setDeletionLogsBusy] = useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<TermHistoryEntry[]>([])
   const [historyBusy, setHistoryBusy] = useState(false)
@@ -585,7 +587,7 @@ export default function App() {
         historyIndexRef.current = nextIndex
         setCanGoBack(nextIndex > 0)
         setCanGoForward(nextIndex < maxHistoryIndexRef.current)
-        const view = ['home', 'list', 'detail', 'edit'].includes(route.view) ? route.view as typeof currentView : 'home'
+        const view = ['home', 'list', 'detail', 'edit', 'admin'].includes(route.view) ? route.view as typeof currentView : 'home'
         lastHistoryKeyRef.current = `${view}:${route.slug || ''}`
         if (view === 'detail' && route.slug) void fetchTermDetail(String(route.slug))
         else {
@@ -731,6 +733,10 @@ export default function App() {
     })
   }
 
+  useEffect(() => {
+    if (currentView === 'admin' && currentUser?.role !== 'admin') setCurrentView('home')
+  }, [currentView, currentUser?.role])
+
   const goBack = () => {
     if (currentView === 'edit' && isNewDraft) { void handleCancelEdit(); return }
     if (historyIndexRef.current > 0 && window.history.state?.iotGlossary) { window.history.back(); return }
@@ -815,8 +821,33 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || '피드백 목록을 불러오지 못했습니다.')
       setFeedbackEntries(data.feedback || [])
-      setIsFeedbackInboxOpen(true)
     } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 목록을 불러오지 못했습니다.') }
+  }
+
+  const loadDeletionLogs = async () => {
+    if (currentUser?.role !== 'admin') return
+    setDeletionLogsBusy(true)
+    try {
+      const response = await apiFetch('/api/admin/deletion-logs')
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '문서 삭제 로그를 불러오지 못했습니다.')
+      setDeletionLogEntries(data.logs || [])
+    } catch (error) {
+      showErrorTab(error instanceof Error ? error.message : '문서 삭제 로그를 불러오지 못했습니다.')
+    } finally {
+      setDeletionLogsBusy(false)
+    }
+  }
+
+  const openAdminPage = () => {
+    if (currentUser?.role !== 'admin') return
+    setAdminTab('load-test')
+    setCurrentView('admin')
+    setSelectedTerm(null)
+    setGraphPreviewTerm(null)
+    setIsGraphModalOpen(false)
+    void loadFeedbackInbox()
+    void loadDeletionLogs()
   }
 
   const updateFeedbackStatus = async (id: number, status: 'reviewing' | 'resolved') => {
@@ -828,19 +859,6 @@ export default function App() {
     } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 상태 변경에 실패했습니다.') }
   }
 
-  const clearFeedbackInbox = async () => {
-    if (currentUser?.role !== 'admin') return
-    if (!window.confirm('접수된 피드백을 모두 삭제할까요? 삭제한 내용은 복구할 수 없습니다.')) return
-    try {
-      const response = await apiFetch('/api/admin/feedback', { method: 'DELETE' })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || '피드백 수신함 초기화에 실패했습니다.')
-      setFeedbackEntries([])
-      showSuccessTab(`${Number(data.deleted_count) || 0}건의 피드백을 삭제했습니다.`)
-    } catch (error) {
-      showErrorTab(error instanceof Error ? error.message : '피드백 수신함 초기화에 실패했습니다.')
-    }
-  }
 
   // 특정 용어 상세 조회
   const fetchTermDetail = async (slug: string) => {
@@ -1266,6 +1284,13 @@ export default function App() {
       return
     }
 
+    const pendingCategory = createCategorySearch.trim()
+    const categoryToSave = pendingCategory
+      ? categories.find(category => category.toLocaleLowerCase() === pendingCategory.toLocaleLowerCase()) || pendingCategory
+      : newCategory.trim()
+    const pendingTags = parseTags(createTagSearch).map(tag => tag.replace(/^#+/, ''))
+    const tagsToSave = parseTags([...parseTags(newTagsText), ...pendingTags])
+
     let baseSlug = newTitle.trim().toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-')
     if (!baseSlug || baseSlug === '-') {
       baseSlug = 'term'
@@ -1280,8 +1305,8 @@ export default function App() {
           slug: slug,
           title: newTitle,
           content: '', 
-          category: newCategory.trim() || null,
-          tags: parseTags(newTagsText),
+          category: categoryToSave || null,
+          tags: tagsToSave,
           linked_slugs: []
         })
       })
@@ -1796,10 +1821,7 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
           {currentUser?.role === 'admin' && (
-            <>
-              <button onClick={() => { setTestNodeFeedback(''); setIsTestToolsOpen(true) }} className="text-sm font-bold text-violet-700 hover:text-violet-900 transition">성능 테스트</button>
-              <button onClick={() => void loadFeedbackInbox()} className="text-sm font-bold text-rose-700 hover:text-rose-900 transition">피드백 관리</button>
-            </>
+            <button type="button" onClick={openAdminPage} className={`rounded-xl border px-3 py-2 text-sm font-bold transition ${currentView === 'admin' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>관리자 페이지</button>
           )}
           {currentUser ? (
             <div ref={accountMenuRef} className="relative">
@@ -1922,6 +1944,105 @@ export default function App() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {currentView === 'admin' && currentUser?.role === 'admin' && (
+          <div className="w-full max-w-6xl flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-black text-slate-900">관리자 페이지</h2>
+                <p className="mt-1 text-xs text-slate-500">과부하 테스트, 사용자 피드백, 문서 삭제 기록을 관리합니다.</p>
+              </div>
+              <span className="rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-700">{currentUser.display_name} · 관리자</span>
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+              <button type="button" onClick={() => setAdminTab('load-test')} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${adminTab === 'load-test' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}>과부하 테스트</button>
+              <button type="button" onClick={() => { setAdminTab('feedback'); void loadFeedbackInbox() }} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${adminTab === 'feedback' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}>피드백 수신함</button>
+              <button type="button" onClick={() => { setAdminTab('deletions'); void loadDeletionLogs() }} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${adminTab === 'deletions' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}>문서 삭제 로그</button>
+            </div>
+
+            {adminTab === 'load-test' && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-4 border-b border-slate-100 pb-3">
+                  <h3 className="text-lg font-bold text-slate-900">그래프 과부하 테스트</h3>
+                  <p className="mt-1 text-xs text-slate-500">일반 문서와 구분되는 테스트 노드를 생성하고 정리합니다.</p>
+                  <p className="mt-1 text-[11px] font-semibold text-violet-700">실행 계정: {currentUser.display_name}</p>
+                </div>
+                <div className="mb-4 rounded-xl border border-violet-100 bg-violet-50 p-3 text-xs leading-relaxed text-violet-900">
+                  테스트 노드는 최대 10,000개까지 생성할 수 있습니다. 테스트 노드는 일반 문서 삭제 로그와 분리되어 관리됩니다.
+                </div>
+                <div className="mb-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                  <input id="link-test-node-groups" type="checkbox" checked={linkTestNodeGroups} onChange={event => setLinkTestNodeGroups(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
+                  <label htmlFor="link-test-node-groups" className="cursor-pointer">
+                    <span className="block text-xs font-bold text-slate-700">테스트 노드를 그룹으로 연결</span>
+                    <span className="mt-1 block text-[11px] leading-relaxed text-slate-500">체크하면 최대 20개씩 독립된 그룹으로 연결합니다.</span>
+                  </label>
+                </div>
+                <div className="flex max-w-md flex-col gap-2">
+                  <label className="text-xs font-bold text-slate-600" htmlFor="test-node-count">생성할 노드 수</label>
+                  <input id="test-node-count" type="number" min="1" max="10000" step="1" value={testNodeCount} onChange={event => setTestNodeCount(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                  <p className="text-[11px] text-slate-400">예: 500을 입력하면 테스트 노드 500개를 생성합니다.</p>
+                </div>
+                {testNodeFeedback && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">{testNodeFeedback}</p>}
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  <button type="button" disabled={isTestNodeBusy} onClick={handleGenerateTestNodes} className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-violet-700 disabled:opacity-50">{isTestNodeBusy ? '처리 중...' : `테스트 노드 ${testNodeCount || '0'}개 생성`}</button>
+                  <button type="button" disabled={isTestNodeBusy} onClick={handleDeleteTestNodes} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">테스트 노드 전체 삭제</button>
+                </div>
+              </section>
+            )}
+
+            {adminTab === 'feedback' && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div><h3 className="text-lg font-bold text-slate-900">피드백 수신함</h3><p className="mt-1 text-xs text-slate-500">피드백 데이터 초기화는 Cloudflare D1에서 SQL 명령으로만 할 수 있습니다.</p></div>
+                  <button type="button" onClick={() => void loadFeedbackInbox()} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">새로고침</button>
+                </div>
+                {feedbackEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-400">접수된 피드백이 없습니다.</p>}
+                <div className="flex flex-col gap-3">
+                  {feedbackEntries.map(entry => (
+                    <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-800">#{entry.id} · {entry.reporter_name}</span>
+                        <span className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</span>
+                      </div>
+                      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{entry.message}</p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <span className="text-[11px] font-semibold text-slate-500">상태: {entry.status === 'new' ? '신규' : entry.status === 'reviewing' ? '확인 중' : '처리 완료'}</span>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'reviewing')} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">확인 중</button>
+                          <button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'resolved')} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700">처리 완료</button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {adminTab === 'deletions' && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div><h3 className="text-lg font-bold text-slate-900">문서 삭제 로그</h3><p className="mt-1 text-xs text-slate-500">최근 삭제된 일반 문서 최대 300건을 표시합니다. 테스트 노드 일괄 삭제는 제외됩니다.</p></div>
+                  <button type="button" onClick={() => void loadDeletionLogs()} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">새로고침</button>
+                </div>
+                {deletionLogsBusy && <p className="mb-3 text-xs text-slate-400">삭제 로그를 불러오는 중...</p>}
+                {!deletionLogsBusy && deletionLogEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-400">기록된 문서 삭제 로그가 없습니다.</p>}
+                <div className="flex flex-col gap-2">
+                  {deletionLogEntries.map(entry => (
+                    <article key={entry.id} className="flex flex-col gap-1 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-800">{entry.term_title}</p>
+                        <p className="mt-1 truncate font-mono text-[11px] text-slate-400">{entry.term_slug}</p>
+                        <p className="mt-1 text-xs text-rose-700">삭제 작업자: {entry.deleted_by_name}</p>
+                      </div>
+                      <time className="shrink-0 text-[11px] text-slate-400">{formatKoreanDateTime(entry.deleted_at)}</time>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -2287,24 +2408,6 @@ export default function App() {
         </div>
       )}
 
-      {isFeedbackInboxOpen && currentUser?.role === 'admin' && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">관리자 피드백 수신함</h3><p className="text-xs text-slate-500">등록된 신고 내용은 관리자 권한으로만 조회됩니다.</p></div><div className="flex shrink-0 items-center gap-2"><button type="button" disabled={feedbackEntries.length === 0} onClick={() => void clearFeedbackInbox()} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40">수신함 비우기</button><button type="button" onClick={() => setIsFeedbackInboxOpen(false)} className="text-xl font-bold text-slate-400">×</button></div></div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-5">
-              {feedbackEntries.length === 0 && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">접수된 피드백이 없습니다.</p>}
-              {feedbackEntries.map(entry => (
-                <article key={entry.id} className="rounded-xl border border-slate-200 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold text-slate-800">#{entry.id} · {entry.reporter_name}</span><span className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</span></div>
-                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{entry.message}</p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-semibold text-slate-500">상태: {entry.status === 'new' ? '신규' : entry.status === 'reviewing' ? '확인 중' : '처리 완료'}</span><div className="flex gap-2"><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'reviewing')} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">확인 중</button><button type="button" onClick={() => void updateFeedbackStatus(entry.id, 'resolved')} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700">처리 완료</button></div></div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       {isGraphModalOpen && (
         <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-1.5 sm:p-2">
           <div className="flex h-[98vh] max-h-[98vh] w-[99vw] max-w-none flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
@@ -2366,45 +2469,6 @@ export default function App() {
                 </span>
               ))}
               {graphCategories.length > 18 && <span className="text-[10px] text-slate-400">외 {graphCategories.length - 18}개</span>}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isTestToolsOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
-          <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">그래프 부하 테스트</h3>
-                <p className="text-xs text-slate-500">일반 문서와 구분되는 테스트 노드를 생성합니다.</p>
-                <p className="mt-1 text-[11px] font-semibold text-violet-700">실행 계정: {currentUser?.display_name || '로그인 정보 없음'}</p>
-              </div>
-              <button type="button" onClick={() => setIsTestToolsOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
-            </div>
-            <div className="rounded-xl border border-violet-100 bg-violet-50 p-3 text-xs leading-relaxed text-violet-900">
-              테스트 노드는 '테스트 노드(숫자)' 형식으로 생성되며, 최대 10,000개까지 한 번에 추가할 수 있습니다. 테스트 노드는 일반 문서와 분리된 표시자로 저장되어 아래 정리 기능으로만 일괄 삭제됩니다.
-            </div>
-            <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3">
-              <input id="link-test-node-groups" type="checkbox" checked={linkTestNodeGroups} onChange={event => setLinkTestNodeGroups(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
-              <label htmlFor="link-test-node-groups" className="cursor-pointer">
-                <span className="block text-xs font-bold text-slate-700">테스트 노드를 그룹으로 연결</span>
-                <span className="mt-1 block text-[11px] leading-relaxed text-slate-500">체크하면 최대 20개씩 독립된 그룹으로 연결합니다. 그룹 간에는 링크가 생성되지 않습니다.</span>
-              </label>
-            </div>
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold text-slate-600" htmlFor="test-node-count">생성할 노드 수</label>
-              <input id="test-node-count" type="number" min="1" max="10000" step="1" value={testNodeCount} onChange={event => setTestNodeCount(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              <p className="text-[11px] text-slate-400">예: 500을 입력하면 테스트 노드(1)부터 테스트 노드(500)까지 생성합니다.</p>
-            </div>
-            {testNodeFeedback && <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">{testNodeFeedback}</p>}
-            <div className="flex flex-col gap-2 border-t border-slate-100 pt-3">
-              <button type="button" disabled={isTestNodeBusy} onClick={handleGenerateTestNodes} className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-violet-700 disabled:opacity-50">
-                {isTestNodeBusy ? '처리 중...' : `테스트 노드 ${testNodeCount || '0'}개 생성`}
-              </button>
-              <button type="button" disabled={isTestNodeBusy} onClick={handleDeleteTestNodes} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
-                테스트 노드 전체 삭제
-              </button>
             </div>
           </div>
         </div>
