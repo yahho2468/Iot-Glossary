@@ -1699,7 +1699,7 @@ export default function App() {
     const textNode = range.startContainer as Text
     const before = (textNode.nodeValue || '').slice(0, range.startOffset)
     const lineStart = before.lastIndexOf('\n') + 1
-    const match = before.slice(lineStart).match(/^\\/([a-z0-9-]*)$/i)
+    const match = before.slice(lineStart).match(/^\/([a-z0-9-]*)$/i)
     if (!match) {
       setMarkdownQuery(null)
       setMarkdownPosition(null)
@@ -1726,7 +1726,7 @@ export default function App() {
     const textNode = range.startContainer as Text
     const before = (textNode.nodeValue || '').slice(0, range.startOffset)
     const lineStart = before.lastIndexOf('\n') + 1
-    if (!/^\\/[a-z0-9-]*$/i.test(before.slice(lineStart))) return
+    if (!/^\/[a-z0-9-]*$/i.test(before.slice(lineStart))) return
     replaceEditorTextToken(textNode, lineStart, range.startOffset, document.createTextNode(item.insert), item.caret)
     setMarkdownQuery(null)
     setMarkdownPosition(null)
@@ -2378,7 +2378,7 @@ export default function App() {
                     <div className="flex justify-between items-center">
                       <div className="flex flex-col gap-0.5">
                         <label className="block text-xs font-bold text-slate-500 uppercase">본문 내용</label>
-                        <span className="text-[10px] text-slate-400">Markdown 서식은 저장 후 문서 보기에서 적용됩니다. [[문서 제목]] 입력 시 자동완성으로 문서를 연결할 수 있습니다.</span>
+                        <span className="text-[10px] text-slate-400">Markdown은 저장 후 문서 보기에서 적용됩니다. 줄 시작에 /를 입력하면 문법 자동완성이 열립니다. [[ 입력으로 문서 연결도 가능합니다.</span>
                       </div>
                       <input
                         type="file"
@@ -2411,6 +2411,23 @@ export default function App() {
                         {allTerms.filter(term => term.slug !== editSlug && (!wikiLinkQuery.trim() || `${term.title} ${term.slug}`.toLocaleLowerCase().includes(wikiLinkQuery.toLocaleLowerCase()))).length === 0 && (
                           <p className="px-3 py-3 text-xs text-slate-400">일치하는 문서가 없습니다.</p>
                         )}
+                      </div>
+                    )}
+                    {markdownQuery !== null && (
+                      <div className="fixed z-[85] w-[300px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl" style={{ top: markdownPosition?.top ?? 12, left: markdownPosition?.left ?? 12 }}>
+                        <div className="border-b border-slate-100 px-3 py-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Markdown 자동완성</p>
+                          <p className="mt-0.5 text-[10px] text-slate-400">명령을 선택하거나 Enter로 첫 항목을 삽입하세요. Esc로 닫기</p>
+                        </div>
+                        <div className="max-h-60 overflow-y-auto p-1">
+                          {markdownAutocompleteOptions.filter(item => item.key.includes(markdownQuery)).slice(0, 10).map(item => (
+                            <button key={item.key} type="button" onMouseDown={event => event.preventDefault()} onClick={() => applyMarkdownSuggestion(item)} className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-blue-50">
+                              <span className="text-xs font-semibold text-slate-800">{item.label}</span>
+                              <span className="text-[10px] text-slate-400">/{item.key} · {item.description}</span>
+                            </button>
+                          ))}
+                          {markdownAutocompleteOptions.every(item => !item.key.includes(markdownQuery)) && <p className="px-3 py-3 text-xs text-slate-400">일치하는 Markdown 명령이 없습니다.</p>}
+                        </div>
                       </div>
                     )}
                     <div
