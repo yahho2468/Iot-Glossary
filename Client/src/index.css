@@ -409,3 +409,54 @@ html[data-app-theme="dark"] .app-shell .prose li > code {
   background: #263449;
   color: #f9a8d4;
 }
+
+/* 코드 탭 안에서 입력하는 동안에도 구문 색상을 실시간으로 표시 */
+.markdown-editor-code-surface {
+  position: relative;
+  min-height: 10rem;
+  background: #0b1220;
+}
+.markdown-editor-code-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  min-height: 10rem;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #0b1220 !important;
+  padding: 1rem 1.1rem !important;
+  pointer-events: none;
+  color: #dbeafe !important;
+  white-space: pre;
+  tab-size: 2;
+}
+.markdown-editor-code-highlight code {
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  padding: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  white-space: pre;
+}
+.markdown-editor-code-input {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 10rem;
+  background: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  caret-color: #7dd3fc !important;
+}
+.markdown-editor-code-input::selection {
+  background: rgb(59 130 246 / 38%);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.markdown-editor-code-input::placeholder {
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b;
+}
