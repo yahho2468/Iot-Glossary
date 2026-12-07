@@ -102,7 +102,7 @@ const formatKoreanDateTime = (value?: string | null) => {
   if (!value) return '기록 없음'
   const normalized = value.trim().replace(' ', 'T')
   // Cloudflare D1의 구형 CURRENT_TIMESTAMP 문자열은 UTC로 간주하고, ISO 문자열은 명시된 시간대를 존중한다.
-  const hasTimeZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalized)
+  const hasTimeZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)
   const date = new Date(hasTimeZone ? normalized : `${normalized}Z`)
   if (!Number.isFinite(date.getTime())) return value
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -626,6 +626,10 @@ export default function App() {
     maxHistoryIndexRef.current = nextIndex
     setCanGoBack(nextIndex > 0)
     setCanGoForward(false)
+    const currentHistoryState = window.history.state
+    if (currentHistoryState?.iotGlossary) {
+      window.history.replaceState({ ...currentHistoryState, historyMaxIndex: nextIndex }, '', window.location.href)
+    }
     window.history.pushState({ iotGlossary: true, view: currentView, slug, historyIndex: nextIndex, historyMaxIndex: nextIndex }, '', slug ? `?term=${encodeURIComponent(slug)}` : window.location.pathname)
   }, [currentView, selectedTerm?.slug, editSlug])
 
