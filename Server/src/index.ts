@@ -77,6 +77,10 @@ const ensureSchema = async (db: D1Database) => {
     editor_user_id INTEGER, editor_name TEXT NOT NULL, action TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`).run()
+  const { results: historyColumns } = await db.prepare('PRAGMA table_info(term_history)').all()
+  if (!(historyColumns || []).some((column: any) => column.name === 'aliases')) {
+    await db.prepare("ALTER TABLE term_history ADD COLUMN aliases TEXT NOT NULL DEFAULT '[]'").run()
+  }
   await db.prepare(`CREATE TABLE IF NOT EXISTS feedback (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     reporter_name TEXT NOT NULL, message TEXT NOT NULL,
@@ -266,7 +270,7 @@ app.get('/api/terms/:slug/history', async c => {
   const user = await getAuthenticatedUser(c)
   if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)
   const slug = c.req.param('slug')
-  const { results } = await c.env.DB.prepare(`SELECT id, term_slug, title, content, category, tags,
+  const { results } = await c.env.DB.prepare(`SELECT id, term_slug, title, content, category, tags, aliases,
     editor_user_id, editor_name, action, created_at FROM term_history
     WHERE term_slug = ? ORDER BY id DESC LIMIT 50`).bind(slug).all()
   return c.json({ history: results || [] })
@@ -291,10 +295,10 @@ app.post('/api/terms', async c => {
       updated_at=excluded.updated_at, last_editor_user_id=excluded.last_editor_user_id`)
       .bind(slug, title, content, user.display_name, typeof category === 'string' && category.trim() ? category.trim() : null,
         JSON.stringify(normalizeTags(tags)), JSON.stringify(normalizeTags(aliases)), now, user.id, user.id).run()
-    await db.prepare(`INSERT INTO term_history (term_slug, title, content, category, tags, editor_user_id, editor_name, action, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    await db.prepare(`INSERT INTO term_history (term_slug, title, content, category, tags, aliases, editor_user_id, editor_name, action, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(slug, title, content, typeof category === 'string' && category.trim() ? category.trim() : null,
-        JSON.stringify(normalizeTags(tags)), user.id, user.display_name, existing ? 'update' : 'create', now).run()
+        JSON.stringify(normalizeTags(tags)), JSON.stringify(normalizeTags(aliases)), user.id, user.display_name, existing ? 'update' : 'create', now).run()
 
     if (Array.isArray(linked_slugs)) {
       await db.prepare('DELETE FROM term_content_links WHERE source_slug = ?').bind(slug).run()
