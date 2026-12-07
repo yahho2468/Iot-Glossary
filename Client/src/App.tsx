@@ -31,6 +31,7 @@ interface TermDetail {
   linked_slugs?: string[]
   category?: string | null
   tags?: string[] | string | null
+  aliases?: string[] | string | null
   updated_at: string
   editor_name?: string | null
   last_editor_user_id?: number | null
@@ -88,6 +89,7 @@ const normalizeTerm = (term: any): TermDetail => ({
   ...term,
   category: typeof term.category === 'string' ? term.category : '',
   tags: parseTags(term.tags),
+  aliases: parseTags(term.aliases),
   linked_slugs: Array.isArray(term.linked_slugs) ? term.linked_slugs : [],
 })
 
@@ -411,10 +413,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [isHomeSearchFocused, setIsHomeSearchFocused] = useState(false)
   const [listSearchQuery, setListSearchQuery] = useState('')
-  const [isListSearchFocused, setIsListSearchFocused] = useState(false)
   const [categoryFilter] = useState('all')
   const [selectedListCategories, setSelectedListCategories] = useState<string[]>([])
   const [selectedListTags, setSelectedListTags] = useState<string[]>([])
+  const [listSortOrder, setListSortOrder] = useState<'newest' | 'oldest' | 'title'>('newest')
   
   // 문서 생성 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -422,6 +424,8 @@ export default function App() {
   const [graphPreviewTerm, setGraphPreviewTerm] = useState<TermDetail | null>(null)
   const [wikiLinkQuery, setWikiLinkQuery] = useState<string | null>(null)
   const [wikiLinkPosition, setWikiLinkPosition] = useState<{ top: number; left: number } | null>(null)
+  const [markdownQuery, setMarkdownQuery] = useState<string | null>(null)
+  const [markdownPosition, setMarkdownPosition] = useState<{ top: number; left: number } | null>(null)
   const [adminTab, setAdminTab] = useState<'load-test' | 'feedback' | 'deletions'>('load-test')
   const [testNodeCount, setTestNodeCount] = useState('100')
   const [isTestNodeBusy, setIsTestNodeBusy] = useState(false)
@@ -452,6 +456,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState('')
   const [newTagsText, setNewTagsText] = useState('')
+  const [newAliasesText, setNewAliasesText] = useState('')
   const [createCategorySearch, setCreateCategorySearch] = useState('')
   const [createTagSearch, setCreateTagSearch] = useState('')
 
@@ -462,12 +467,14 @@ export default function App() {
   const [editLinkedSlugs, setEditLinkedSlugs] = useState<string[]>([])
   const [editCategory, setEditCategory] = useState('')
   const [editTagsText, setEditTagsText] = useState('')
+  const [editAliasesText, setEditAliasesText] = useState('')
 
   // 문서 설정 변경 모달 상태
   const [isMetaModalOpen, setIsMetaModalOpen] = useState(false)
   const [tempTitle, setTempTitle] = useState('')
   const [tempCategory, setTempCategory] = useState('')
   const [tempTagsText, setTempTagsText] = useState('')
+  const [tempAliasesText, setTempAliasesText] = useState('')
   const [metaTagSearch, setMetaTagSearch] = useState('')
 
   // 삭제 확인 모달 상태
@@ -891,10 +898,16 @@ export default function App() {
     return allTerms.filter(term => {
       const categoryMatches = selectedListCategories.length === 0 || selectedListCategories.includes(term.category?.trim() || '')
       const tagMatches = selectedListTags.every(tag => parseTags(term.tags).some(item => item.toLocaleLowerCase() === tag.toLocaleLowerCase()))
-      const searchable = [term.title, term.slug, term.category || '', ...parseTags(term.tags)].join(' ').toLocaleLowerCase()
+      const searchable = [term.title, term.slug, term.category || '', term.content.slice(0, 500), ...parseTags(term.tags), ...parseTags(term.aliases)].join(' ').toLocaleLowerCase()
       return categoryMatches && tagMatches && (!query || searchable.includes(query))
     })
   }, [allTerms, selectedListCategories, selectedListTags, listSearchQuery])
+  const sortedListTerms = useMemo(() => {
+    const items = [...filteredListTerms]
+    if (listSortOrder === 'title') return items.sort((a, b) => a.title.localeCompare(b.title, 'ko'))
+    if (listSortOrder === 'oldest') return items.sort((a, b) => new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime())
+    return items.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+  }, [filteredListTerms, listSortOrder])
   const filteredListSlugs = useMemo(() => new Set(filteredListTerms.map(term => term.slug)), [filteredListTerms])
 
   // 그래프뷰: 좌표 캐시, 필터 일치 노드만 렌더링하고 노드 수에 따라 시뮬레이션 비용을 조정한다.
@@ -1290,6 +1303,7 @@ export default function App() {
       : newCategory.trim()
     const pendingTags = parseTags(createTagSearch).map(tag => tag.replace(/^#+/, ''))
     const tagsToSave = parseTags([...parseTags(newTagsText), ...pendingTags])
+    const aliasesToSave = parseTags(newAliasesText)
 
     let baseSlug = newTitle.trim().toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-')
     if (!baseSlug || baseSlug === '-') {
@@ -1307,6 +1321,7 @@ export default function App() {
           content: '', 
           category: categoryToSave || null,
           tags: tagsToSave,
+          aliases: aliasesToSave,
           linked_slugs: []
         })
       })
@@ -1329,6 +1344,7 @@ export default function App() {
           setEditLinkedSlugs(term.linked_slugs || [])
           setEditCategory(term.category || '')
           setEditTagsText(parseTags(term.tags).join(', '))
+          setEditAliasesText(parseTags(term.aliases).join(', '))
           setCurrentView('edit')
         }
       } else {
@@ -1358,6 +1374,7 @@ export default function App() {
           content,
           category: editCategory.trim() || null,
           tags: parseTags(editTagsText),
+          aliases: parseTags(editAliasesText),
           linked_slugs: linkedSlugs
         })
       })
@@ -1490,6 +1507,7 @@ export default function App() {
     setEditLinkedSlugs(selectedTerm.linked_slugs || [])
     setEditCategory(selectedTerm.category || '')
     setEditTagsText(parseTags(selectedTerm.tags).join(', '))
+    setEditAliasesText(parseTags(selectedTerm.aliases).join(', '))
     setCurrentView('edit')
   }
 
@@ -1499,6 +1517,7 @@ export default function App() {
     setNewTitle('')
     setNewCategory('')
     setNewTagsText('')
+    setNewAliasesText('')
     setCreateCategorySearch('')
     setCreateTagSearch('')
     setIsModalOpen(true)
@@ -1703,7 +1722,7 @@ export default function App() {
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase()
   const filteredTerms = normalizedSearch
     ? allTerms.filter(term => {
-        const searchable = [term.title, term.slug, term.category || '', ...parseTags(term.tags)]
+        const searchable = [term.title, term.slug, term.category || '', ...parseTags(term.tags), ...parseTags(term.aliases)]
           .join(' ')
           .toLocaleLowerCase()
         return searchable.includes(normalizedSearch)
@@ -2283,7 +2302,7 @@ export default function App() {
                       <div className="fixed z-[80] w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white shadow-xl max-h-52 overflow-y-auto" style={{ top: wikiLinkPosition?.top ?? 12, left: wikiLinkPosition?.left ?? 12 }}>
                         <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">문서 링크 · 선택하거나 제목을 계속 입력하세요</div>
                         {allTerms
-                          .filter(term => term.slug !== editSlug && (!wikiLinkQuery.trim() || `${term.title} ${term.slug} ${term.category || ''} ${parseTags(term.tags).join(' ')}`.toLocaleLowerCase().includes(wikiLinkQuery.toLocaleLowerCase())))
+                          .filter(term => term.slug !== editSlug && (!wikiLinkQuery.trim() || `${term.title} ${term.slug} ${term.category || ''} ${parseTags(term.tags).join(' ')} ${parseTags(term.aliases).join(' ')}`.toLocaleLowerCase().includes(wikiLinkQuery.toLocaleLowerCase())))
                           .slice(0, 8)
                           .map(term => (
                             <button key={term.slug} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertWikiLinkSuggestion(term)}
