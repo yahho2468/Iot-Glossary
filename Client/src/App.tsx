@@ -38,7 +38,7 @@ interface TermDetail {
 }
 
 type AppUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
-type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
+type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; aliases?: string[] | string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
 type FeedbackEntry = { id: number; user_id: number; reporter_name: string; message: string; status: 'new' | 'reviewing' | 'resolved'; created_at: string }
 type DocumentDeletionLog = { id: number; term_slug: string; term_title: string; deleted_by_user_id: number | null; deleted_by_name: string; deleted_at: string }
 
@@ -2533,6 +2533,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${entry.action === 'create' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{entry.action === 'create' ? '최초 작성' : '수정 저장'}</span><time className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</time></div>
                   <p className="mt-2 text-sm font-bold text-slate-800">{entry.title}</p>
                   <p className="mt-1 text-xs text-emerald-700">작업자: {entry.editor_name}</p>
+                  {parseTags(entry.aliases).length > 0 && <p className="mt-1 text-[11px] text-violet-700">동의어: {parseTags(entry.aliases).join(', ')}</p>}
                   <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{(entry.content || '').slice(0, 700)}{entry.content.length > 700 ? '…' : ''}</p>
                 </article>
               ))}
