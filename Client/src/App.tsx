@@ -31,14 +31,13 @@ interface TermDetail {
   linked_slugs?: string[]
   category?: string | null
   tags?: string[] | string | null
-  aliases?: string[] | string | null
   updated_at: string
   editor_name?: string | null
   last_editor_user_id?: number | null
 }
 
 type AppUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
-type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; aliases?: string[] | string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
+type TermHistoryEntry = { id: number; title: string; content: string; category?: string | null; tags?: string | null; editor_name: string; action: 'create' | 'update'; created_at: string }
 type FeedbackEntry = { id: number; user_id: number; reporter_name: string; message: string; status: 'new' | 'reviewing' | 'resolved'; created_at: string }
 type DocumentDeletionLog = { id: number; term_slug: string; term_title: string; deleted_by_user_id: number | null; deleted_by_name: string; deleted_at: string }
 
@@ -89,7 +88,6 @@ const normalizeTerm = (term: any): TermDetail => ({
   ...term,
   category: typeof term.category === 'string' ? term.category : '',
   tags: parseTags(term.tags),
-  aliases: parseTags(term.aliases),
   linked_slugs: Array.isArray(term.linked_slugs) ? term.linked_slugs : [],
 })
 
@@ -127,11 +125,7 @@ const JIRA_ISSUE_TITLE_OVERRIDES: Record<string, string> = {
 }
 const resolveWikiTarget = (target: string, terms: TermDetail[]) => {
   const normalized = target.trim().toLocaleLowerCase()
-  return terms.find(term =>
-    term.slug.toLocaleLowerCase() === normalized ||
-    term.title.trim().toLocaleLowerCase() === normalized ||
-    parseTags(term.aliases).some(alias => alias.toLocaleLowerCase() === normalized)
-  )
+  return terms.find(term => term.slug.toLocaleLowerCase() === normalized || term.title.trim().toLocaleLowerCase() === normalized)
 }
 
 const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
@@ -627,7 +621,6 @@ export default function App() {
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState('')
   const [newTagsText, setNewTagsText] = useState('')
-  const [newAliasesText, setNewAliasesText] = useState('')
   const [createCategorySearch, setCreateCategorySearch] = useState('')
   const [createTagSearch, setCreateTagSearch] = useState('')
 
@@ -638,14 +631,12 @@ export default function App() {
   const [editLinkedSlugs, setEditLinkedSlugs] = useState<string[]>([])
   const [editCategory, setEditCategory] = useState('')
   const [editTagsText, setEditTagsText] = useState('')
-  const [editAliasesText, setEditAliasesText] = useState('')
 
   // 문서 설정 변경 모달 상태
   const [isMetaModalOpen, setIsMetaModalOpen] = useState(false)
   const [tempTitle, setTempTitle] = useState('')
   const [tempCategory, setTempCategory] = useState('')
   const [tempTagsText, setTempTagsText] = useState('')
-  const [tempAliasesText, setTempAliasesText] = useState('')
   const [metaTagSearch, setMetaTagSearch] = useState('')
 
   // 삭제 확인 모달 상태
@@ -1068,7 +1059,7 @@ export default function App() {
     return allTerms.filter(term => {
       const categoryMatches = selectedListCategories.length === 0 || selectedListCategories.includes(term.category?.trim() || '')
       const tagMatches = selectedListTags.every(tag => parseTags(term.tags).some(item => item.toLocaleLowerCase() === tag.toLocaleLowerCase()))
-      const searchable = [term.title, term.slug, term.category || '', term.content.slice(0, 500), ...parseTags(term.tags), ...parseTags(term.aliases)].join(' ').toLocaleLowerCase()
+      const searchable = [term.title, term.slug, term.category || '', term.content.slice(0, 500), ...parseTags(term.tags)].join(' ').toLocaleLowerCase()
       return categoryMatches && tagMatches && (!query || searchable.includes(query))
     })
   }, [allTerms, selectedListCategories, selectedListTags, listSearchQuery])
@@ -1473,7 +1464,6 @@ export default function App() {
       : newCategory.trim()
     const pendingTags = parseTags(createTagSearch).map(tag => tag.replace(/^#+/, ''))
     const tagsToSave = parseTags([...parseTags(newTagsText), ...pendingTags])
-    const aliasesToSave = parseTags(newAliasesText)
 
     let baseSlug = newTitle.trim().toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-')
     if (!baseSlug || baseSlug === '-') {
@@ -1491,7 +1481,6 @@ export default function App() {
           content: '', 
           category: categoryToSave || null,
           tags: tagsToSave,
-          aliases: aliasesToSave,
           linked_slugs: []
         })
       })
@@ -1514,7 +1503,6 @@ export default function App() {
           setEditLinkedSlugs(term.linked_slugs || [])
           setEditCategory(term.category || '')
           setEditTagsText(parseTags(term.tags).join(', '))
-          setEditAliasesText(parseTags(term.aliases).join(', '))
           setCurrentView('edit')
         }
       } else {
@@ -1544,7 +1532,6 @@ export default function App() {
           content,
           category: editCategory.trim() || null,
           tags: parseTags(editTagsText),
-          aliases: parseTags(editAliasesText),
           linked_slugs: linkedSlugs
         })
       })
@@ -1607,7 +1594,6 @@ export default function App() {
           content: nextContent,
           category: selectedTerm.category || null,
           tags: parseTags(selectedTerm.tags),
-          aliases: parseTags(selectedTerm.aliases),
           linked_slugs: extractWikiLinkedSlugs(nextContent, allTerms, selectedTerm.slug)
         })
       })
@@ -1747,7 +1733,6 @@ export default function App() {
     setEditLinkedSlugs(selectedTerm.linked_slugs || [])
     setEditCategory(selectedTerm.category || '')
     setEditTagsText(parseTags(selectedTerm.tags).join(', '))
-    setEditAliasesText(parseTags(selectedTerm.aliases).join(', '))
     setCurrentView('edit')
   }
 
@@ -1757,7 +1742,6 @@ export default function App() {
     setNewTitle('')
     setNewCategory('')
     setNewTagsText('')
-    setNewAliasesText('')
     setCreateCategorySearch('')
     setCreateTagSearch('')
     setIsModalOpen(true)
@@ -2161,7 +2145,7 @@ export default function App() {
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase()
   const filteredTerms = normalizedSearch
     ? allTerms.filter(term => {
-        const searchable = [term.title, term.slug, term.category || '', ...parseTags(term.tags), ...parseTags(term.aliases)]
+        const searchable = [term.title, term.slug, term.category || '', ...parseTags(term.tags)]
           .join(' ')
           .toLocaleLowerCase()
         return searchable.includes(normalizedSearch)
@@ -2565,7 +2549,7 @@ export default function App() {
               <div className="mb-3 flex flex-col gap-2 sm:flex-row">
                 <div className="relative min-w-0 flex-1">
                   <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-                  <input value={listSearchQuery} onChange={event => setListSearchQuery(event.target.value)} placeholder="제목, 본문 요약, 카테고리, 태그, 동의어 검색..." className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <input value={listSearchQuery} onChange={event => setListSearchQuery(event.target.value)} placeholder="제목, 본문 요약, 카테고리, 태그 검색..." className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <select value={listSortOrder} onChange={event => setListSortOrder(event.target.value as typeof listSortOrder)} className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="newest">최근 수정 순</option>
@@ -2584,7 +2568,6 @@ export default function App() {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-800">{term.title}</span>
                       <span className="mt-1 block truncate text-[11px] text-slate-500">{getTermPreviewText(term.content).slice(0, 100) || term.slug}</span>
-                      {parseTags(term.aliases).length > 0 && <span className="mt-1 block truncate text-[10px] text-slate-400">동의어: {parseTags(term.aliases).join(', ')}</span>}
                       <span className="mt-2 flex flex-wrap gap-1 md:hidden">
                         {term.category && <span className="rounded-md border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600">{term.category}</span>}
                         {parseTags(term.tags).map(tag => <span key={tag} className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">#{tag}</span>)}
@@ -2625,12 +2608,6 @@ export default function App() {
                       {parseTags(selectedTerm.tags).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
                           {parseTags(selectedTerm.tags).map(tag => <span key={tag} className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-md">#{tag}</span>)}
-                        </div>
-                      )}
-                      {parseTags(selectedTerm.aliases).length > 0 && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-semibold text-slate-400">동의어</span>
-                          {parseTags(selectedTerm.aliases).map(alias => <span key={alias} className="rounded-md border border-violet-100 bg-violet-50 px-2 py-1 text-[11px] text-violet-700">{alias}</span>)}
                         </div>
                       )}
                     </div>
@@ -2702,7 +2679,6 @@ export default function App() {
                           setTempTitle(editTitle)
                                           setTempCategory(editCategory)
                           setTempTagsText(editTagsText)
-                          setTempAliasesText(editAliasesText)
                           setMetaTagSearch('')
                           setIsMetaModalOpen(true)
                         }}
@@ -2753,7 +2729,7 @@ export default function App() {
                       <div className="fixed z-[80] w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white shadow-xl max-h-52 overflow-y-auto" style={{ top: wikiLinkPosition?.top ?? 12, left: wikiLinkPosition?.left ?? 12 }}>
                         <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">문서 링크 · 선택하거나 제목을 계속 입력하세요</div>
                         {allTerms
-                          .filter(term => term.slug !== editSlug && (!wikiLinkQuery.trim() || `${term.title} ${term.slug} ${term.category || ''} ${parseTags(term.tags).join(' ')} ${parseTags(term.aliases).join(' ')}`.toLocaleLowerCase().includes(wikiLinkQuery.toLocaleLowerCase())))
+                          .filter(term => term.slug !== editSlug && (!wikiLinkQuery.trim() || `${term.title} ${term.slug} ${term.category || ''} ${parseTags(term.tags).join(' ')}`.toLocaleLowerCase().includes(wikiLinkQuery.toLocaleLowerCase())))
                           .slice(0, 8)
                           .map(term => (
                             <button key={term.slug} type="button" onMouseDown={event => event.preventDefault()} onClick={() => insertWikiLinkSuggestion(term)}
@@ -2888,7 +2864,6 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${entry.action === 'create' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>{entry.action === 'create' ? '최초 작성' : '수정 저장'}</span><time className="text-[11px] text-slate-400">{formatKoreanDateTime(entry.created_at)}</time></div>
                   <p className="mt-2 text-sm font-bold text-slate-800">{entry.title}</p>
                   <p className="mt-1 text-xs text-emerald-700">작업자: {entry.editor_name}</p>
-                  {parseTags(entry.aliases).length > 0 && <p className="mt-1 text-[11px] text-violet-700">동의어: {parseTags(entry.aliases).join(', ')}</p>}
                   <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{(entry.content || '').slice(0, 700)}{entry.content.length > 700 ? '…' : ''}</p>
                 </article>
               ))}
@@ -3090,12 +3065,6 @@ export default function App() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">동의어 (Alias)</label>
-                <input value={newAliasesText} onChange={event => setNewAliasesText(event.target.value)} placeholder="쉼표로 구분해 입력 (예: 센서, 감지기)" className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                <p className="mt-1 text-[10px] text-slate-400">동의어도 문서 검색어로 사용할 수 있습니다.</p>
-              </div>
-
               <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
                 <button
                   type="button"
@@ -3172,11 +3141,6 @@ export default function App() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">동의어 (Alias)</label>
-                <input value={tempAliasesText} onChange={event => setTempAliasesText(event.target.value)} placeholder="쉼표로 구분해 입력" className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-
               <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
                 <button
                   type="button"
@@ -3195,13 +3159,13 @@ export default function App() {
                     try {
                       const content = editorRef.current ? serializeMarkdownEditor(editorRef.current) : editContent
                       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
-                      const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), aliases: parseTags(tempAliasesText), linked_slugs: linkedSlugs }) })
+                      const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), linked_slugs: linkedSlugs }) })
                       if (!saveRes.ok) { const data = await saveRes.json().catch(() => ({})); throw new Error(data.error || `설정을 저장하지 못했습니다. (${saveRes.status})`) }
                       setEditTitle(tempTitle)
                       setEditLinkedSlugs(linkedSlugs)
                       setEditCategory(tempCategory)
                       setEditTagsText(tempTagsText)
-                      setEditAliasesText(tempAliasesText)
+                      
                       await fetchData()
                       setIsMetaModalOpen(false)
                     } catch (err) {
