@@ -127,7 +127,11 @@ const JIRA_ISSUE_TITLE_OVERRIDES: Record<string, string> = {
 }
 const resolveWikiTarget = (target: string, terms: TermDetail[]) => {
   const normalized = target.trim().toLocaleLowerCase()
-  return terms.find(term => term.slug.toLocaleLowerCase() === normalized || term.title.trim().toLocaleLowerCase() === normalized)
+  return terms.find(term =>
+    term.slug.toLocaleLowerCase() === normalized ||
+    term.title.trim().toLocaleLowerCase() === normalized ||
+    parseTags(term.aliases).some(alias => alias.toLocaleLowerCase() === normalized)
+  )
 }
 
 const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
