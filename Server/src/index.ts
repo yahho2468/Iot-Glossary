@@ -321,6 +321,14 @@ app.get('/api/admin/feedback', async c => {
   return c.json({ feedback: results || [] })
 })
 
+app.delete('/api/admin/feedback', async c => {
+  const user = await getAuthenticatedUser(c)
+  if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)
+  if (user.role !== 'admin') return c.json({ error: '관리자만 피드백 수신함을 초기화할 수 있습니다.' }, 403)
+  const result = await c.env.DB.prepare('DELETE FROM feedback').run()
+  return c.json({ message: '피드백 수신함을 초기화했습니다.', deleted_count: result.meta?.changes ?? 0 })
+})
+
 app.post('/api/admin/feedback/:id/status', async c => {
   const user = await getAuthenticatedUser(c)
   if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)
