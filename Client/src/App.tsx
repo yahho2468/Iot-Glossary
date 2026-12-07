@@ -179,21 +179,21 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
 }
 
 const highlightCodeSource = (source: string) => {
-  const tokenPattern = /(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|#[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|\\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|try|catch|throw|true|false|null|undefined|def|self|print|in|and|or|not|pass|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS|NULL|PRIMARY|KEY|VALUES)\\b|\\b\\d+(?:\\.\\d+)?\\b)/gi
+  const tokenPattern = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|try|catch|throw|true|false|null|undefined|def|self|print|in|and|or|not|pass|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS|NULL|PRIMARY|KEY|VALUES)\b|\b\d+(?:\.\d+)?\b)/gi
   let output = ''
   let lastIndex = 0
   for (const match of source.matchAll(tokenPattern)) {
     const token = match[0]
     const start = match.index ?? 0
     output += escapeHtml(source.slice(lastIndex, start))
-    const className = /^(?:\\/\\/|#|\\/\\*)/.test(token)
+    const className = /^(?:\/\/|#|\/\*)/.test(token)
       ? 'code-token-comment'
-      : /^(?:["'`])/.test(token)
+      : /^(?:["'\x60])/.test(token)
         ? 'code-token-string'
-        : /^\\d/.test(token)
+        : /^\d/.test(token)
           ? 'code-token-number'
           : 'code-token-keyword'
-    output += `<span class="${className}">${escapeHtml(token)}</span>`
+    output += '<span class="' + className + '">' + escapeHtml(token) + '</span>'
     lastIndex = start + token.length
   }
   output += escapeHtml(source.slice(lastIndex))
@@ -201,7 +201,7 @@ const highlightCodeSource = (source: string) => {
 }
 
 const appendTextWithLineBreaks = (parent: HTMLElement, value: string) => {
-  const lines = value.split('\\n')
+  const lines = value.split('\n')
   lines.forEach((line, index) => {
     if (index > 0) parent.append(document.createElement('br'))
     if (line) parent.append(document.createTextNode(line))
@@ -247,7 +247,7 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
 
 const hydrateMarkdownEditor = (editor: HTMLElement, markdown: string) => {
   editor.replaceChildren()
-  const fencePattern = /```([a-zA-Z0-9+#._-]*)[ \\t]*\\n([\\s\\S]*?)\\n```/g
+  const fencePattern = /\x60{3}([a-zA-Z0-9+#._-]*)[ \t]*\n([\s\S]*?)\n\x60{3}/g
   let lastIndex = 0
   for (const match of markdown.matchAll(fencePattern)) {
     const start = match.index ?? 0
@@ -259,23 +259,24 @@ const hydrateMarkdownEditor = (editor: HTMLElement, markdown: string) => {
 }
 
 const serializeMarkdownEditor = (editor: HTMLElement) => {
+  const fence = String.fromCharCode(96, 96, 96)
   const serialize = (node: globalThis.Node): string => {
     if (node.nodeType === 3) return node.nodeValue || ''
     if (node.nodeType !== 1) return ''
     const element = node as HTMLElement
-    if (element.tagName === 'BR') return '\\n'
+    if (element.tagName === 'BR') return '\n'
     if (element.matches('[data-markdown-code-block="true"]')) {
       const language = element.querySelector('select')?.value || ''
       const code = element.querySelector('textarea')?.value || ''
-      return `\\n```${language}\\n${code}\\n```\\n`
+      return '\n' + fence + language + '\n' + code + '\n' + fence + '\n'
     }
     if (element.tagName === 'IMG') {
       const image = element as HTMLImageElement
-      return `![${image.alt || 'image'}](${image.src})`
+      return '![' + (image.alt || 'image') + '](' + image.src + ')'
     }
     return Array.from(element.childNodes).map(serialize).join('')
   }
-  return Array.from(editor.childNodes).map(serialize).join('').replace(/^\\n+/, '').replace(/\\n+$/, '')
+  return Array.from(editor.childNodes).map(serialize).join('').replace(/^\n+/, '').replace(/\n+$/, '')
 }
 
 const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
