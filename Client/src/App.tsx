@@ -1576,7 +1576,8 @@ export default function App() {
     textNode: Text,
     startOffset: number,
     endOffset: number,
-    node: globalThis.Node
+    node: globalThis.Node,
+    caretOffset?: number
   ) => {
     const editor = editorRef.current
     const parent = textNode.parentNode
@@ -1594,7 +1595,10 @@ export default function App() {
     const selection = window.getSelection()
     if (selection) {
       const range = document.createRange()
-      if (suffixNode) range.setStart(suffixNode, 0)
+      if (caretOffset !== undefined && node.nodeType === 3) {
+        const insertedText = node as Text
+        range.setStart(insertedText, Math.min(caretOffset, insertedText.length))
+      } else if (suffixNode) range.setStart(suffixNode, 0)
       else range.setStartAfter(node)
       range.collapse(true)
       selection.removeAllRanges()
@@ -1658,9 +1662,93 @@ export default function App() {
     const nativeEvent = event.nativeEvent as InputEvent
     if (nativeEvent.isComposing) return
     updateWikiLinkQueryAtCaret()
+    updateMarkdownQueryAtCaret()
+  }
+
+  const markdownAutocompleteOptions = [
+    { key: 'h1', label: '제목 1', description: '큰 제목', insert: '# ', caret: 2 },
+    { key: 'h2', label: '제목 2', description: '중간 제목', insert: '## ', caret: 3 },
+    { key: 'h3', label: '제목 3', description: '작은 제목', insert: '### ', caret: 4 },
+    { key: 'bold', label: '굵게', description: '강조 텍스트', insert: '**굵게**', caret: 2 },
+    { key: 'italic', label: '기울임', description: '기울인 텍스트', insert: '*기울임*', caret: 1 },
+    { key: 'strike', label: '취소선', description: '취소선 텍스트', insert: '~~취소선~~', caret: 2 },
+    { key: 'code', label: '인라인 코드', description: '짧은 코드', insert: '`코드`', caret: 1 },
+    { key: 'codeblock', label: '코드 블록', description: '여러 줄 코드', insert: '```\n코드\n```', caret: 4 },
+    { key: 'quote', label: '인용문', description: '인용 문단', insert: '> ', caret: 2 },
+    { key: 'ul', label: '글머리 기호', description: '순서 없는 목록', insert: '- ', caret: 2 },
+    { key: 'ol', label: '번호 목록', description: '순서 있는 목록', insert: '1. ', caret: 3 },
+    { key: 'task', label: '할 일 목록', description: '체크박스 항목', insert: '- [ ] ', caret: 6 },
+    { key: 'link', label: '링크', description: '텍스트 링크', insert: '[링크 텍스트](https://)', caret: 1 },
+    { key: 'divider', label: '구분선', description: '수평 구분선', insert: '---\n', caret: 4 },
+  ]
+
+  const updateMarkdownQueryAtCaret = () => {
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    if (!editor || !selection || selection.rangeCount === 0 || !selection.isCollapsed) {
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      return
+    }
+    const range = selection.getRangeAt(0)
+    if (range.startContainer.nodeType !== 3 || !editor.contains(range.startContainer)) {
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      return
+    }
+    const textNode = range.startContainer as Text
+    const before = (textNode.nodeValue || '').slice(0, range.startOffset)
+    const lineStart = before.lastIndexOf('\n') + 1
+    const match = before.slice(lineStart).match(/^\\/([a-z0-9-]*)$/i)
+    if (!match) {
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      return
+    }
+    const caretRect = range.getBoundingClientRect()
+    const dropdownWidth = Math.min(300, window.innerWidth - 24)
+    const left = Math.max(12, Math.min(caretRect.left, window.innerWidth - dropdownWidth - 12))
+    const top = window.innerHeight - caretRect.bottom > 250
+      ? caretRect.bottom + 8
+      : Math.max(12, caretRect.top - 230)
+    setMarkdownPosition({ top, left })
+    setMarkdownQuery(match[1].toLocaleLowerCase())
+    setWikiLinkQuery(null)
+    setWikiLinkPosition(null)
+  }
+
+  const applyMarkdownSuggestion = (item: typeof markdownAutocompleteOptions[number]) => {
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    if (!editor || !selection || selection.rangeCount === 0 || !selection.isCollapsed) return
+    const range = selection.getRangeAt(0)
+    if (range.startContainer.nodeType !== 3) return
+    const textNode = range.startContainer as Text
+    const before = (textNode.nodeValue || '').slice(0, range.startOffset)
+    const lineStart = before.lastIndexOf('\n') + 1
+    if (!/^\\/[a-z0-9-]*$/i.test(before.slice(lineStart))) return
+    replaceEditorTextToken(textNode, lineStart, range.startOffset, document.createTextNode(item.insert), item.caret)
+    setMarkdownQuery(null)
+    setMarkdownPosition(null)
+    setWikiLinkQuery(null)
+    setWikiLinkPosition(null)
+    updateEditorContent()
   }
 
   const handleEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && markdownQuery !== null) {
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      return
+    }
+    if (event.key === 'Enter' && markdownQuery !== null && !(event.ctrlKey || event.metaKey)) {
+      const firstSuggestion = markdownAutocompleteOptions.find(item => item.key.includes(markdownQuery))
+      if (firstSuggestion) {
+        event.preventDefault()
+        applyMarkdownSuggestion(firstSuggestion)
+        return
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault()
       handleSaveEdit()
@@ -2331,9 +2419,9 @@ export default function App() {
                       suppressContentEditableWarning
                       onInput={handleEditorInput}
                       onKeyDown={handleEditorKeyDown}
-                      onKeyUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret() }}
-                      onMouseUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret() }}
-                      onFocus={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret() }}
+                      onKeyUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
+                      onMouseUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
+                      onFocus={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
                       onPaste={handlePaste}
                       onClick={event => {
                         const target = event.target as HTMLElement
