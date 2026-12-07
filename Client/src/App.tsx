@@ -561,13 +561,17 @@ export default function App() {
 
   useEffect(() => {
     if (!window.history.state?.iotGlossary) {
+      try { window.sessionStorage.removeItem('iot_glossary_history_max_index') } catch {}
       window.history.replaceState({ iotGlossary: true, view: 'home', slug: '', historyIndex: 0 }, '', window.location.pathname + window.location.search)
     } else if (!Number.isInteger(window.history.state.historyIndex)) {
       window.history.replaceState({ ...window.history.state, historyIndex: 0 }, '', window.location.pathname + window.location.search)
     }
     const initialIndex = Number(window.history.state?.historyIndex) || 0
     historyIndexRef.current = initialIndex
-    maxHistoryIndexRef.current = Math.max(initialIndex, Number(window.history.state?.historyMaxIndex) || initialIndex)
+    let storedMaxIndex = initialIndex
+    try { storedMaxIndex = Number(window.sessionStorage.getItem('iot_glossary_history_max_index')) || initialIndex } catch {}
+    maxHistoryIndexRef.current = Math.max(initialIndex, Number(window.history.state?.historyMaxIndex) || initialIndex, storedMaxIndex)
+    try { window.sessionStorage.setItem('iot_glossary_history_max_index', String(maxHistoryIndexRef.current)) } catch {}
     setCanGoBack(initialIndex > 0)
     setCanGoForward(initialIndex < maxHistoryIndexRef.current)
 
@@ -624,6 +628,7 @@ export default function App() {
     const nextIndex = historyIndexRef.current + 1
     historyIndexRef.current = nextIndex
     maxHistoryIndexRef.current = nextIndex
+    try { window.sessionStorage.setItem('iot_glossary_history_max_index', String(nextIndex)) } catch {}
     setCanGoBack(nextIndex > 0)
     setCanGoForward(false)
     const currentHistoryState = window.history.state
