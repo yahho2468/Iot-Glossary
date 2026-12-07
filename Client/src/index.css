@@ -281,10 +281,19 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
   gap: 0.5rem;
 }
 .app-shell .prose .markdown-task-item input {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.95rem;
+  height: 0.95rem;
   flex: 0 0 auto;
   accent-color: #2563eb;
+  cursor: pointer;
+}
+.app-shell .prose .markdown-task-item input:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+.app-shell .prose .markdown-task-item input:disabled {
+  opacity: 1;
+  cursor: pointer;
 }
 
 /* 저장된 코드 블록: 코드 입력 탭 헤더, 프레임, 구문 강조 */
