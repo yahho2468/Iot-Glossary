@@ -654,7 +654,7 @@ export default function App() {
   }
 
   const goBack = () => {
-    if (window.history.state?.iotGlossary && window.history.length > 1) { window.history.back(); return }
+    if (currentView !== 'home' && window.history.state?.iotGlossary && window.history.length > 1) { window.history.back(); return }
     if (currentView === 'detail' || currentView === 'edit') setCurrentView(previousView)
     else setCurrentView('home')
   }
