@@ -1959,7 +1959,7 @@ export default function App() {
       handleSaveEdit()
       return
     }
-    if (event.key !== 'Enter' || event.shiftKey) return
+    if (event.key !== 'Enter') return
 
     const editor = editorRef.current
     const selection = window.getSelection()
