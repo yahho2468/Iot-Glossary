@@ -235,13 +235,34 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
   languageSelect.value = language
   toolbar.append(label, languageSelect)
 
+  const surface = document.createElement('div')
+  surface.className = 'markdown-editor-code-surface'
+
+  const highlightPre = document.createElement('pre')
+  highlightPre.className = 'markdown-editor-code-highlight'
+  highlightPre.setAttribute('aria-hidden', 'true')
+  const highlightCode = document.createElement('code')
+  highlightCode.innerHTML = highlightCodeSource(code)
+  highlightPre.append(highlightCode)
+
   const textarea = document.createElement('textarea')
   textarea.className = 'markdown-editor-code-input'
   textarea.value = code
   textarea.placeholder = '코드를 입력하세요...'
   textarea.spellcheck = false
   textarea.setAttribute('aria-label', '코드 입력 영역')
-  wrapper.append(toolbar, textarea)
+  const syncHighlight = () => {
+    highlightCode.innerHTML = highlightCodeSource(textarea.value)
+    highlightPre.scrollTop = textarea.scrollTop
+    highlightPre.scrollLeft = textarea.scrollLeft
+  }
+  textarea.addEventListener('input', syncHighlight)
+  textarea.addEventListener('scroll', () => {
+    highlightPre.scrollTop = textarea.scrollTop
+    highlightPre.scrollLeft = textarea.scrollLeft
+  })
+  surface.append(highlightPre, textarea)
+  wrapper.append(toolbar, surface)
   return wrapper
 }
 
