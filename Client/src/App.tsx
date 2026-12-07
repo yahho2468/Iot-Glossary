@@ -178,6 +178,106 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
   return text.replace(/\u0000DISCORD(\d+)\u0000/g, (_match, index) => tokens[Number(index)] || '')
 }
 
+const highlightCodeSource = (source: string) => {
+  const tokenPattern = /(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|#[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|\\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|try|catch|throw|true|false|null|undefined|def|self|print|in|and|or|not|pass|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS|NULL|PRIMARY|KEY|VALUES)\\b|\\b\\d+(?:\\.\\d+)?\\b)/gi
+  let output = ''
+  let lastIndex = 0
+  for (const match of source.matchAll(tokenPattern)) {
+    const token = match[0]
+    const start = match.index ?? 0
+    output += escapeHtml(source.slice(lastIndex, start))
+    const className = /^(?:\\/\\/|#|\\/\\*)/.test(token)
+      ? 'code-token-comment'
+      : /^(?:["'`])/.test(token)
+        ? 'code-token-string'
+        : /^\\d/.test(token)
+          ? 'code-token-number'
+          : 'code-token-keyword'
+    output += `<span class="${className}">${escapeHtml(token)}</span>`
+    lastIndex = start + token.length
+  }
+  output += escapeHtml(source.slice(lastIndex))
+  return output
+}
+
+const appendTextWithLineBreaks = (parent: HTMLElement, value: string) => {
+  const lines = value.split('\\n')
+  lines.forEach((line, index) => {
+    if (index > 0) parent.append(document.createElement('br'))
+    if (line) parent.append(document.createTextNode(line))
+  })
+}
+
+const createMarkdownCodeEditor = (language = '', code = '') => {
+  const wrapper = document.createElement('div')
+  wrapper.className = 'markdown-editor-code-panel'
+  wrapper.dataset.markdownCodeBlock = 'true'
+  wrapper.contentEditable = 'false'
+
+  const toolbar = document.createElement('div')
+  toolbar.className = 'markdown-editor-code-toolbar'
+
+  const label = document.createElement('span')
+  label.className = 'markdown-editor-code-label'
+  label.textContent = '코드 입력 탭'
+
+  const languageSelect = document.createElement('select')
+  languageSelect.className = 'markdown-editor-code-language'
+  languageSelect.setAttribute('aria-label', '코드 언어')
+  const languages = ['', 'javascript', 'typescript', 'python', 'sql', 'bash', 'json', 'html', 'css', 'yaml', 'java', 'cpp']
+  if (language && !languages.includes(language)) languages.push(language)
+  languages.forEach(value => {
+    const option = document.createElement('option')
+    option.value = value
+    option.textContent = value || '일반 코드'
+    languageSelect.append(option)
+  })
+  languageSelect.value = language
+  toolbar.append(label, languageSelect)
+
+  const textarea = document.createElement('textarea')
+  textarea.className = 'markdown-editor-code-input'
+  textarea.value = code
+  textarea.placeholder = '코드를 입력하세요...'
+  textarea.spellcheck = false
+  textarea.setAttribute('aria-label', '코드 입력 영역')
+  wrapper.append(toolbar, textarea)
+  return wrapper
+}
+
+const hydrateMarkdownEditor = (editor: HTMLElement, markdown: string) => {
+  editor.replaceChildren()
+  const fencePattern = /```([a-zA-Z0-9+#._-]*)[ \\t]*\\n([\\s\\S]*?)\\n```/g
+  let lastIndex = 0
+  for (const match of markdown.matchAll(fencePattern)) {
+    const start = match.index ?? 0
+    appendTextWithLineBreaks(editor, markdown.slice(lastIndex, start))
+    editor.append(createMarkdownCodeEditor(match[1] || '', match[2] || ''))
+    lastIndex = start + match[0].length
+  }
+  appendTextWithLineBreaks(editor, markdown.slice(lastIndex))
+}
+
+const serializeMarkdownEditor = (editor: HTMLElement) => {
+  const serialize = (node: globalThis.Node): string => {
+    if (node.nodeType === 3) return node.nodeValue || ''
+    if (node.nodeType !== 1) return ''
+    const element = node as HTMLElement
+    if (element.tagName === 'BR') return '\\n'
+    if (element.matches('[data-markdown-code-block="true"]')) {
+      const language = element.querySelector('select')?.value || ''
+      const code = element.querySelector('textarea')?.value || ''
+      return `\\n```${language}\\n${code}\\n```\\n`
+    }
+    if (element.tagName === 'IMG') {
+      const image = element as HTMLImageElement
+      return `![${image.alt || 'image'}](${image.src})`
+    }
+    return Array.from(element.childNodes).map(serialize).join('')
+  }
+  return Array.from(editor.childNodes).map(serialize).join('').replace(/^\\n+/, '').replace(/\\n+$/, '')
+}
+
 const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const output: string[] = []
