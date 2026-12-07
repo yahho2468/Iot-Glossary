@@ -268,7 +268,7 @@ const serializeMarkdownEditor = (editor: HTMLElement) => {
     if (element.matches('[data-markdown-code-block="true"]')) {
       const language = element.querySelector('select')?.value || ''
       const code = element.querySelector('textarea')?.value || ''
-      return '\n' + fence + language + '\n' + code + '\n' + fence + '\n'
+      return fence + language + '\n' + code + '\n' + fence + '\n'
     }
     if (element.tagName === 'IMG') {
       const image = element as HTMLImageElement
@@ -293,8 +293,10 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       const codeLines: string[] = []
       while (index < lines.length && !/^\s*```\s*$/.test(lines[index])) codeLines.push(lines[index++])
       if (index < lines.length) index++
-      const language = codeStart[1] ? ` class="language-${escapeHtml(codeStart[1])}"` : ''
-      output.push(`<pre><code${language}>${escapeHtml(codeLines.join('\n'))}</code></pre>`)
+      const code = codeLines.join('\n')
+      const language = codeStart[1] || ''
+      const languageLabel = language ? `<span class="markdown-code-language">${escapeHtml(language)}</span>` : ''
+      output.push(`<section class="markdown-code-panel"><div class="markdown-code-toolbar"><span class="markdown-code-tab-label">코드 입력 탭</span>${languageLabel}</div><pre><code class="language-${escapeHtml(language || 'text')}">${highlightCodeSource(code)}</code></pre></section>`)
       continue
     }
 
@@ -331,7 +333,11 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       const pattern = ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/
       const items: string[] = []
       while (index < lines.length && pattern.test(lines[index])) {
-        items.push(`<li>${renderInlineMarkdown(lines[index++].replace(pattern, ''), terms)}</li>`)
+        const itemText = lines[index++].replace(pattern, '')
+        const taskMatch = itemText.match(/^\[([ xX])\]\s+(.*)$/)
+        items.push(taskMatch
+          ? `<li class="markdown-task-item"><input type="checkbox" disabled ${taskMatch[1].toLowerCase() === 'x' ? 'checked' : ''} />${renderInlineMarkdown(taskMatch[2], terms)}</li>`
+          : `<li>${renderInlineMarkdown(itemText, terms)}</li>`)
       }
       output.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`)
       continue
@@ -448,7 +454,10 @@ const sanitizeLegacyHtml = (html: string) => {
 
 const renderDocumentHtml = (content: string, terms: TermDetail[] = []) => {
   if (!content) return '<p class="text-slate-400 italic">작성된 내용이 없습니다.</p>'
-  const containsLegacyHtml = /<\/?(p|div|h[1-6]|ul|ol|li|br|img|strong|em|u|del|s|sup|sub|code|small|hr|a|span|table|blockquote|pre)\b/i.test(content)
+  const markdownWithoutCode = content
+    .replace(/```[a-zA-Z0-9+#._-]*[ \t]*\n[\s\S]*?\n```/g, '')
+    .replace(/`[^`\n]*`/g, '')
+  const containsLegacyHtml = /<\/?(p|div|h[1-6]|ul|ol|li|br|img|strong|em|u|del|s|sup|sub|code|small|hr|a|span|table|blockquote|pre)\b/i.test(markdownWithoutCode)
   return containsLegacyHtml ? sanitizeLegacyHtml(content) : markdownToHtml(content, terms)
 }
 
