@@ -2185,8 +2185,8 @@ export default function App() {
         )}
 
         {currentView === 'list' && (
-          <div className="w-full max-w-7xl flex flex-col items-stretch gap-5 lg:flex-row lg:items-start">
-            <aside className="w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:w-56">
+          <div className="document-list-layout">
+            <aside className="document-list-filter-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-sm font-black text-slate-800">필터</h2>
                 {(selectedListCategories.length > 0 || selectedListTags.length > 0 || listSearchQuery) && (
