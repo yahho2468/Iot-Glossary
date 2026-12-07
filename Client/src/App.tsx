@@ -1925,7 +1925,7 @@ export default function App() {
     { key: 'italic', label: '기울임', description: '기울인 텍스트', insert: '*기울임*', caret: 1 },
     { key: 'strike', label: '취소선', description: '취소선 텍스트', insert: '~~취소선~~', caret: 2 },
     { key: 'code', label: '인라인 코드', description: '짧은 코드', insert: '`코드`', caret: 1 },
-    { key: 'codeblock', label: '코드 블록', description: '코드 입력 탭 삽입', insert: '', caret: 0 },
+    { key: 'codeblock', label: '코드 블록', description: '코드블록 삽입', insert: '', caret: 0 },
     { key: 'quote', label: '인용문', description: '인용 문단', insert: '> ', caret: 2 },
     { key: 'ul', label: '글머리 기호', description: '순서 없는 목록', insert: '- ', caret: 2 },
     { key: 'ol', label: '번호 목록', description: '순서 있는 목록', insert: '1. ', caret: 3 },
