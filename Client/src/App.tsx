@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 
 interface Node {
@@ -679,10 +679,17 @@ export default function App() {
     successTabTimerRef.current = window.setTimeout(() => setSuccessTabMessage(''), 5000)
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement
     const theme = isDarkMode ? 'dark' : 'light'
-    document.documentElement.dataset.appTheme = theme
-    document.documentElement.style.colorScheme = theme
+
+    // 브라우저가 다음 화면을 그리기 전에 테마를 적용하고, 이 순간에만 CSS 전환을 막는다.
+    root.classList.add('theme-switching')
+    root.dataset.appTheme = theme
+    root.style.colorScheme = theme
+    void root.offsetHeight
+    root.classList.remove('theme-switching')
+
     try {
       localStorage.setItem('iot_theme', theme)
     } catch {
