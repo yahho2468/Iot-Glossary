@@ -1704,12 +1704,14 @@ export default function App() {
     const editor = editorRef.current
     const selection = window.getSelection()
     if (!editor || !selection || selection.rangeCount === 0 || !selection.isCollapsed) {
+      markdownQueryRef.current = null
       setMarkdownQuery(null)
       setMarkdownPosition(null)
       return
     }
     const range = selection.getRangeAt(0)
     if (range.startContainer.nodeType !== 3 || !editor.contains(range.startContainer)) {
+      markdownQueryRef.current = null
       setMarkdownQuery(null)
       setMarkdownPosition(null)
       return
@@ -1719,6 +1721,7 @@ export default function App() {
     const lineStart = before.lastIndexOf('\n') + 1
     const match = before.slice(lineStart).match(/^\/([a-z0-9-]*)$/i)
     if (!match) {
+      markdownQueryRef.current = null
       setMarkdownQuery(null)
       setMarkdownPosition(null)
       return
