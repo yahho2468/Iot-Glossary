@@ -254,6 +254,7 @@ const hydrateMarkdownEditor = (editor: HTMLElement, markdown: string) => {
     appendTextWithLineBreaks(editor, markdown.slice(lastIndex, start))
     editor.append(createMarkdownCodeEditor(match[1] || '', match[2] || ''))
     lastIndex = start + match[0].length
+    if (lastIndex >= markdown.length) editor.append(document.createElement('br'))
   }
   appendTextWithLineBreaks(editor, markdown.slice(lastIndex))
 }
@@ -1895,6 +1896,7 @@ export default function App() {
     if (item.key === 'codeblock') {
       const codePanel = createMarkdownCodeEditor()
       if (!replaceEditorTextToken(textNode, lineStart, range.startOffset, codePanel)) return
+      codePanel.after(document.createElement('br'))
       markdownQueryRef.current = null
       setMarkdownQuery(null)
       setMarkdownPosition(null)
