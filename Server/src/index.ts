@@ -38,7 +38,7 @@ const normalizeTags = (value: unknown): string[] => {
   }
   return []
 }
-const normalizeTerm = (term: any, linkedSlugs: string[] = []) => ({ ...term, category: typeof term.category === 'string' ? term.category : '', tags: normalizeTags(term.tags), linked_slugs: linkedSlugs })
+const normalizeTerm = (term: any, linkedSlugs: string[] = []) => ({ ...term, category: typeof term.category === 'string' ? term.category : '', tags: normalizeTags(term.tags), aliases: normalizeTags(term.aliases), linked_slugs: linkedSlugs })
 
 const ensureSchema = async (db: D1Database) => {
   await db.prepare(`CREATE TABLE IF NOT EXISTS terms (
@@ -52,6 +52,7 @@ const ensureSchema = async (db: D1Database) => {
   if (!columns.includes('editor_name')) await db.prepare('ALTER TABLE terms ADD COLUMN editor_name TEXT').run()
   if (!columns.includes('category')) await db.prepare('ALTER TABLE terms ADD COLUMN category TEXT').run()
   if (!columns.includes('tags')) await db.prepare("ALTER TABLE terms ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'").run()
+  if (!columns.includes('aliases')) await db.prepare("ALTER TABLE terms ADD COLUMN aliases TEXT NOT NULL DEFAULT '[]'").run()
   if (!columns.includes('last_editor_user_id')) await db.prepare('ALTER TABLE terms ADD COLUMN last_editor_user_id INTEGER').run()
   if (!columns.includes('created_by_user_id')) await db.prepare('ALTER TABLE terms ADD COLUMN created_by_user_id INTEGER').run()
   if (!columns.includes('is_test_data')) await db.prepare('ALTER TABLE terms ADD COLUMN is_test_data INTEGER NOT NULL DEFAULT 0').run()
@@ -277,19 +278,19 @@ app.post('/api/terms', async c => {
     if (!user) return c.json({ error: '문서를 저장하려면 로그인해야 합니다.' }, 401)
     const db = c.env.DB
     const body = await c.req.json()
-    const { slug, title, content, category, tags, linked_slugs } = body
+    const { slug, title, content, category, tags, aliases, linked_slugs } = body
     if (typeof slug !== 'string' || !slug.trim() || typeof title !== 'string' || !title.trim() || typeof content !== 'string') return c.json({ error: '문서 제목과 본문이 필요합니다.' }, 400)
     if (title.length > 200 || content.length > 250000) return c.json({ error: '문서 크기가 허용 범위를 초과했습니다.' }, 413)
     const existing: any = await db.prepare('SELECT slug, is_test_data FROM terms WHERE slug = ?').bind(slug).first()
     if (existing?.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 수정할 수 있습니다.' }, 403)
     const now = new Date().toISOString()
-    await db.prepare(`INSERT INTO terms (slug, title, content, editor_name, category, tags, updated_at, last_editor_user_id, created_by_user_id, is_test_data)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    await db.prepare(`INSERT INTO terms (slug, title, content, editor_name, category, tags, aliases, updated_at, last_editor_user_id, created_by_user_id, is_test_data)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
       ON CONFLICT(slug) DO UPDATE SET title=excluded.title, content=excluded.content,
-      editor_name=excluded.editor_name, category=excluded.category, tags=excluded.tags,
+      editor_name=excluded.editor_name, category=excluded.category, tags=excluded.tags, aliases=excluded.aliases,
       updated_at=excluded.updated_at, last_editor_user_id=excluded.last_editor_user_id`)
       .bind(slug, title, content, user.display_name, typeof category === 'string' && category.trim() ? category.trim() : null,
-        JSON.stringify(normalizeTags(tags)), now, user.id, user.id).run()
+        JSON.stringify(normalizeTags(tags)), JSON.stringify(normalizeTags(aliases)), now, user.id, user.id).run()
     await db.prepare(`INSERT INTO term_history (term_slug, title, content, category, tags, editor_user_id, editor_name, action, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(slug, title, content, typeof category === 'string' && category.trim() ? category.trim() : null,
