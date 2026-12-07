@@ -178,6 +178,14 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
   return text.replace(/\u0000DISCORD(\d+)\u0000/g, (_match, index) => tokens[Number(index)] || '')
 }
 
+const formatCodeLanguageLabel = (language: string) => {
+  const labels: Record<string, string> = {
+    javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', sql: 'SQL',
+    bash: 'Bash', json: 'JSON', html: 'HTML', css: 'CSS', yaml: 'YAML', java: 'Java', cpp: 'C++'
+  }
+  return labels[language.toLowerCase()] || (language ? language.toUpperCase() : '일반 코드')
+}
+
 const highlightCodeSource = (source: string) => {
   const tokenPattern = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|try|catch|throw|true|false|null|undefined|def|self|print|in|and|or|not|pass|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS|NULL|PRIMARY|KEY|VALUES)\b|\b\d+(?:\.\d+)?\b)/gi
   let output = ''
@@ -219,7 +227,7 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
 
   const label = document.createElement('span')
   label.className = 'markdown-editor-code-label'
-  label.textContent = '코드 입력 탭'
+  label.textContent = formatCodeLanguageLabel(language)
 
   const languageSelect = document.createElement('select')
   languageSelect.className = 'markdown-editor-code-language'
@@ -233,6 +241,11 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
     languageSelect.append(option)
   })
   languageSelect.value = language
+  label.textContent = formatCodeLanguageLabel(languageSelect.value)
+  languageSelect.addEventListener('change', () => {
+    label.textContent = formatCodeLanguageLabel(languageSelect.value)
+    wrapper.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   toolbar.append(label, languageSelect)
 
   const surface = document.createElement('div')
@@ -336,8 +349,7 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       if (index < lines.length) index++
       const code = codeLines.join('\n')
       const language = codeStart[1] || ''
-      const languageLabel = language ? `<span class="markdown-code-language">${escapeHtml(language)}</span>` : ''
-      output.push(`<section class="markdown-code-panel"><div class="markdown-code-toolbar"><span class="markdown-code-tab-label">코드 입력 탭</span>${languageLabel}</div><pre><code class="language-${escapeHtml(language || 'text')}">${highlightCodeSource(code)}</code></pre></section>`)
+      output.push(`<section class="markdown-code-panel"><div class="markdown-code-toolbar"><span class="markdown-code-tab-label">${escapeHtml(formatCodeLanguageLabel(language))}</span></div><pre><code class="language-${escapeHtml(language || 'text')}">${highlightCodeSource(code)}</code></pre></section>`)
       continue
     }
 
@@ -374,10 +386,11 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       const pattern = ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/
       const items: string[] = []
       while (index < lines.length && pattern.test(lines[index])) {
+        const sourceLineIndex = index
         const itemText = lines[index++].replace(pattern, '')
         const taskMatch = itemText.match(/^\[([ xX])\]\s+(.*)$/)
         items.push(taskMatch
-          ? `<li class="markdown-task-item"><input type="checkbox" disabled ${taskMatch[1].toLowerCase() === 'x' ? 'checked' : ''} />${renderInlineMarkdown(taskMatch[2], terms)}</li>`
+          ? `<li class="markdown-task-item"><input type="checkbox" data-task-line="${sourceLineIndex}" aria-label="할 일 완료 상태 변경" ${taskMatch[1].toLowerCase() === 'x' ? 'checked' : ''} />${renderInlineMarkdown(taskMatch[2], terms)}</li>`
           : `<li>${renderInlineMarkdown(itemText, terms)}</li>`)
       }
       output.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`)
@@ -525,6 +538,7 @@ export default function App() {
   const largeGraphRef = useRef<SVGSVGElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const editorRef = useRef<HTMLDivElement | null>(null)
+  const taskToggleBusyRef = useRef(false)
   const editorRangeRef = useRef<Range | null>(null)
   const graphPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
   const accountMenuRef = useRef<HTMLDivElement | null>(null)
@@ -1547,6 +1561,65 @@ export default function App() {
     } catch (err) {
       console.error("저장 에러:", err)
       showErrorTab(err instanceof Error ? err.message : "문서 저장 중 오류가 발생했습니다.")
+    }
+  }
+
+  const handleTaskCheckboxToggle = async (checkbox: HTMLInputElement) => {
+    if (taskToggleBusyRef.current) {
+      checkbox.checked = !checkbox.checked
+      return
+    }
+    if (!currentUser) {
+      checkbox.checked = !checkbox.checked
+      setAuthMode('login')
+      setAuthError('할 일 상태를 저장하려면 로그인해주세요.')
+      setIsAuthOpen(true)
+      return
+    }
+    if (!selectedTerm) return
+
+    const lineIndex = Number(checkbox.dataset.taskLine)
+    const sourceLines = selectedTerm.content.replace(/\\r\\n?/g, '\\n').split('\\n')
+    if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= sourceLines.length) {
+      checkbox.checked = !checkbox.checked
+      showErrorTab('할 일 항목의 원본 위치를 찾을 수 없습니다.')
+      return
+    }
+    const taskLine = sourceLines[lineIndex]
+    const taskMatch = taskLine.match(/^(\\s*(?:[-*+]|\\d+[.)])\\s+\\[)([ xX])(\\]\\s+.*)$/)
+    if (!taskMatch) {
+      checkbox.checked = !checkbox.checked
+      showErrorTab('이 할 일 항목의 Markdown 형식을 확인할 수 없습니다.')
+      return
+    }
+
+    const nextChecked = checkbox.checked
+    sourceLines[lineIndex] = `${taskMatch[1]}${nextChecked ? 'x' : ' '}${taskMatch[3]}`
+    const nextContent = sourceLines.join('\\n')
+    taskToggleBusyRef.current = true
+    try {
+      const response = await apiFetch('/api/terms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: selectedTerm.slug,
+          title: selectedTerm.title,
+          content: nextContent,
+          category: selectedTerm.category || null,
+          tags: parseTags(selectedTerm.tags),
+          aliases: parseTags(selectedTerm.aliases),
+          linked_slugs: extractWikiLinkedSlugs(nextContent, allTerms, selectedTerm.slug)
+        })
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '할 일 상태를 저장하지 못했습니다.')
+      await fetchData()
+      await fetchTermDetail(selectedTerm.slug)
+    } catch (error) {
+      checkbox.checked = !nextChecked
+      showErrorTab(error instanceof Error ? error.message : '할 일 상태를 저장하지 못했습니다.')
+    } finally {
+      taskToggleBusyRef.current = false
     }
   }
 
@@ -2582,6 +2655,12 @@ export default function App() {
                     className="prose max-w-none min-h-[400px] cursor-text text-base leading-relaxed text-slate-700 [&_a]:text-blue-600 [&_a]:underline"
                     onClick={event => {
                       const target = event.target as HTMLElement
+                      const taskCheckbox = target.closest('input[data-task-line]') as HTMLInputElement | null
+                      if (taskCheckbox) {
+                        event.stopPropagation()
+                        void handleTaskCheckboxToggle(taskCheckbox)
+                        return
+                      }
                       const anchor = target.closest('a[data-wikilink-slug]') as HTMLAnchorElement | null
                       const slug = anchor?.getAttribute('data-wikilink-slug')
                       if (slug) {
