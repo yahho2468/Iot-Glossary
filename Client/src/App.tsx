@@ -145,7 +145,7 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
 
   // 코드, 이미지, 일반 링크, 위키 링크, Jira 이슈 링크를 먼저 보호한다.
   text = text.replace(/`([^`\n]+)`/g, (_match, code) => keep(`<code>${code}</code>`))
-  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|www\.[^\s)]+)\)/g, (_match, alt, rawUrl) => {
+  text = text.replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, (_match, alt, rawUrl) => {
     const url = safeExternalUrl(rawUrl)
     return url ? keep(`<img src="${escapeHtml(url)}" alt="${alt}" style="max-width:100%;max-height:450px;border-radius:12px;margin:12px 0" />`) : alt
   })
@@ -247,7 +247,7 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
 
 const hydrateMarkdownEditor = (editor: HTMLElement, markdown: string) => {
   editor.replaceChildren()
-  const fencePattern = /\x60{3}([a-zA-Z0-9+#._-]*)[ \t]*\n([\s\S]*?)\n\x60{3}/g
+  const fencePattern = /\x60{3}([a-zA-Z0-9+#._-]*)[ \t]*\n([\s\S]*?)\n\x60{3}(?:\n|$)/g
   let lastIndex = 0
   for (const match of markdown.matchAll(fencePattern)) {
     const start = match.index ?? 0
@@ -2687,6 +2687,7 @@ export default function App() {
                       contentEditable
                       suppressContentEditableWarning
                       onInput={handleEditorInput}
+                      onChange={handleEditorChange}
                       onKeyDown={handleEditorKeyDown}
                       onKeyUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
                       onMouseUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
