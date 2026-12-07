@@ -2188,6 +2188,12 @@ export default function App() {
                           {parseTags(selectedTerm.tags).map(tag => <span key={tag} className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-md">#{tag}</span>)}
                         </div>
                       )}
+                      {parseTags(selectedTerm.aliases).length > 0 && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-400">동의어</span>
+                          {parseTags(selectedTerm.aliases).map(alias => <span key={alias} className="rounded-md border border-violet-100 bg-violet-50 px-2 py-1 text-[11px] text-violet-700">{alias}</span>)}
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" onClick={() => void loadTermHistory(selectedTerm.slug)} className="text-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 font-bold text-blue-700 hover:bg-blue-100">변경 이력</button>
@@ -2253,7 +2259,8 @@ export default function App() {
                           setTempTitle(editTitle)
                                           setTempCategory(editCategory)
                           setTempTagsText(editTagsText)
-                                          setMetaTagSearch('')
+                          setTempAliasesText(editAliasesText)
+                          setMetaTagSearch('')
                           setIsMetaModalOpen(true)
                         }}
                         className="text-xs bg-slate-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl hover:bg-slate-200 transition border border-slate-200"
@@ -2622,6 +2629,12 @@ export default function App() {
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">동의어 (Alias)</label>
+                <input value={newAliasesText} onChange={event => setNewAliasesText(event.target.value)} placeholder="쉼표로 구분해 입력 (예: 센서, 감지기)" className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <p className="mt-1 text-[10px] text-slate-400">동의어도 문서 검색어로 사용할 수 있습니다.</p>
+              </div>
+
               <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
                 <button
                   type="button"
@@ -2698,6 +2711,11 @@ export default function App() {
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">동의어 (Alias)</label>
+                <input value={tempAliasesText} onChange={event => setTempAliasesText(event.target.value)} placeholder="쉼표로 구분해 입력" className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
               <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
                 <button
                   type="button"
@@ -2716,12 +2734,13 @@ export default function App() {
                     try {
                       const content = editorRef.current?.innerText ?? editContent
                       const linkedSlugs = extractWikiLinkedSlugs(content, allTerms, editSlug)
-                      const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), linked_slugs: linkedSlugs }) })
+                      const saveRes = await apiFetch('/api/terms', { method: 'POST', body: JSON.stringify({ slug: editSlug, title: tempTitle, content, category: tempCategory.trim() || null, tags: parseTags(tempTagsText), aliases: parseTags(tempAliasesText), linked_slugs: linkedSlugs }) })
                       if (!saveRes.ok) { const data = await saveRes.json().catch(() => ({})); throw new Error(data.error || `설정을 저장하지 못했습니다. (${saveRes.status})`) }
                       setEditTitle(tempTitle)
                       setEditLinkedSlugs(linkedSlugs)
                       setEditCategory(tempCategory)
                       setEditTagsText(tempTagsText)
+                      setEditAliasesText(tempAliasesText)
                       await fetchData()
                       setIsMetaModalOpen(false)
                     } catch (err) {
