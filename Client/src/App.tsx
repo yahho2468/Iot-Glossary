@@ -1806,11 +1806,21 @@ export default function App() {
 
   const handleEditorInput = (event: React.FormEvent<HTMLDivElement>) => {
     updateEditorContent()
+    const target = event.target as HTMLElement
+    if (target.closest('[data-markdown-code-block="true"]')) {
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      setWikiLinkQuery(null)
+      setWikiLinkPosition(null)
+      return
+    }
     const nativeEvent = event.nativeEvent as InputEvent
     if (nativeEvent.isComposing) return
     updateWikiLinkQueryAtCaret()
     updateMarkdownQueryAtCaret()
   }
+
+  const handleEditorChange = () => updateEditorContent()
 
   const markdownAutocompleteOptions = [
     { key: 'h1', label: '제목 1', description: '큰 제목', insert: '# ', caret: 2 },
@@ -1882,6 +1892,18 @@ export default function App() {
     const before = (textNode.nodeValue || '').slice(0, range.startOffset)
     const lineStart = before.lastIndexOf('\n') + 1
     if (!/^\/[a-z0-9-]*$/i.test(before.slice(lineStart))) return
+    if (item.key === 'codeblock') {
+      const codePanel = createMarkdownCodeEditor()
+      if (!replaceEditorTextToken(textNode, lineStart, range.startOffset, codePanel)) return
+      markdownQueryRef.current = null
+      setMarkdownQuery(null)
+      setMarkdownPosition(null)
+      setWikiLinkQuery(null)
+      setWikiLinkPosition(null)
+      updateEditorContent()
+      codePanel.querySelector('textarea')?.focus()
+      return
+    }
     replaceEditorTextToken(textNode, lineStart, range.startOffset, document.createTextNode(item.insert), item.caret)
     markdownQueryRef.current = null
     setMarkdownQuery(null)
@@ -1892,6 +1914,23 @@ export default function App() {
   }
 
   const handleEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement
+    if (target.closest('[data-markdown-code-block="true"]')) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault()
+        event.stopPropagation()
+        handleSaveEdit()
+        return
+      }
+      if (target instanceof HTMLTextAreaElement && event.key === 'Tab') {
+        event.preventDefault()
+        const start = target.selectionStart
+        const end = target.selectionEnd
+        target.setRangeText('  ', start, end, 'end')
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      return
+    }
     if (markdownQuery !== null) {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -1916,8 +1955,58 @@ export default function App() {
     }
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault()
+      event.stopPropagation()
       handleSaveEdit()
+      return
     }
+    if (event.key !== 'Enter' || event.shiftKey) return
+
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    if (!editor || !selection || selection.rangeCount === 0) return
+    const range = selection.getRangeAt(0)
+    if (!range.collapsed || !editor.contains(range.commonAncestorContainer)) return
+
+    const textBeforeCaret = getTextBeforeEditorCaret(editor, range)
+    const currentLine = textBeforeCaret.split('\n').pop() || ''
+    const bulletMatch = currentLine.match(/^(\s*)([-*+])\s+(?:\[([ xX])\]\s+)?(.*)$/)
+    const orderedMatch = currentLine.match(/^(\s*)(\d+)([.)])\s+(.*)$/)
+    const quoteMatch = currentLine.match(/^(\s*)>\s?(.*)$/)
+    let continuation = ''
+    let lineContent = ''
+    let emptyMarker = ''
+
+    if (bulletMatch) {
+      const taskPrefix = bulletMatch[3] !== undefined ? '[ ] ' : ''
+      emptyMarker = bulletMatch[1] + bulletMatch[2] + ' ' + taskPrefix
+      continuation = emptyMarker
+      lineContent = bulletMatch[4]
+    } else if (orderedMatch) {
+      emptyMarker = orderedMatch[1] + orderedMatch[2] + orderedMatch[3] + ' '
+      continuation = orderedMatch[1] + String(Number(orderedMatch[2]) + 1) + orderedMatch[3] + ' '
+      lineContent = orderedMatch[4]
+    } else if (quoteMatch) {
+      emptyMarker = quoteMatch[1] + '> '
+      continuation = emptyMarker
+      lineContent = quoteMatch[2]
+    }
+
+    event.preventDefault()
+    if (continuation && !lineContent.trim()) {
+      if (range.startContainer.nodeType === 3) {
+        const textNode = range.startContainer as Text
+        const localBefore = (textNode.nodeValue || '').slice(0, range.startOffset)
+        if (localBefore.endsWith(emptyMarker)) {
+          replaceEditorTextToken(textNode, range.startOffset - emptyMarker.length, range.startOffset, document.createTextNode(''), 0)
+        }
+      }
+      insertPlainTextAtEditorCursor('\n')
+    } else {
+      insertPlainTextAtEditorCursor('\n' + continuation)
+    }
+    updateEditorContent()
+    updateWikiLinkQueryAtCaret()
+    updateMarkdownQueryAtCaret()
   }
 
   // 이미지 업로드는 현재 커서 위치에 이미지 요소로 직접 삽입한다.
@@ -1948,6 +2037,7 @@ export default function App() {
   }
 
   const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest('[data-markdown-code-block="true"]')) return
     const imageItem = Array.from(event.clipboardData.items).find(item => item.type.startsWith('image/'))
     if (imageItem) {
       const file = imageItem.getAsFile()
