@@ -14,7 +14,9 @@ app.use('/api/*', cors({
 type AuthUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
 type AdminSecrets = { DB: D1Database; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_DISPLAY_NAME?: string }
 type JiraSecrets = { JIRA_EMAIL?: string; JIRA_API_TOKEN?: string }
-const jiraSummaryCache = new Map<string, { summary: string; expiresAt: number }>()
+type JiraLookup = { status: 'ok' | 'missing' | 'error'; summary: string | null }
+const JIRA_BASE_URL = 'https://suholab.atlassian.net'
+const jiraLookupCache = new Map<string, JiraLookup & { expiresAt: number }>()
 const encoder = new TextEncoder()
 const bytesToHex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const hexToBytes = (value: string) => new Uint8Array(value.match(/.{1,2}/g)?.map(part => Number.parseInt(part, 16)) || [])
@@ -46,7 +48,7 @@ const normalizeTerm = (term: any, linkedSlugs: string[] = []) => {
   return { ...document, category: typeof term.category === 'string' ? term.category : '', tags: normalizeTags(term.tags), linked_slugs: linkedSlugs }
 }
 
-const ensureSchema = async (db: D1Database) => {
+const createSchema = async (db: D1Database) => {
   await db.prepare(`CREATE TABLE IF NOT EXISTS terms (
     id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
     content TEXT NOT NULL, parent_slug TEXT, editor_name TEXT, category TEXT,
@@ -95,6 +97,13 @@ const ensureSchema = async (db: D1Database) => {
     deleted_by_name TEXT NOT NULL,
     deleted_at TEXT NOT NULL
   )`).run()
+}
+
+// 스키마 점검은 Worker 인스턴스마다 한 번만 실행한다. 실패하면 다음 요청에서 다시 시도한다.
+let schemaReady: Promise<void> | null = null
+const ensureSchema = (db: D1Database) => {
+  schemaReady ??= createSchema(db).catch(error => { schemaReady = null; throw error })
+  return schemaReady
 }
 
 const getAuthenticatedUser = async (c: any): Promise<AuthUser | null> => {
@@ -219,57 +228,60 @@ app.post('/api/auth/logout', async c => {
   return c.json({ message: '로그아웃했습니다.' })
 })
 
+const lookupJiraIssue = async (issueKey: string, secrets: JiraSecrets): Promise<JiraLookup> => {
+  const cached = jiraLookupCache.get(issueKey)
+  if (cached && cached.expiresAt > Date.now()) return { status: cached.status, summary: cached.summary }
+
+  let result: JiraLookup = { status: 'error', summary: null }
+  try {
+    const upstream = await fetch(JIRA_BASE_URL + '/rest/api/3/issue/' + encodeURIComponent(issueKey) + '?fields=summary', {
+      headers: { Accept: 'application/json', Authorization: 'Basic ' + btoa(secrets.JIRA_EMAIL + ':' + secrets.JIRA_API_TOKEN) },
+    })
+    // 토큰이 만료되거나 틀리면 Jira는 비로그인으로 처리해 404를 줄 수 있으므로 인증 실패를 먼저 구분한다.
+    const loginFailed = upstream.status === 401 || upstream.status === 403 || /FAILED|DENIED/.test(upstream.headers.get('X-Seraph-LoginReason') || '')
+    if (loginFailed) console.error('Jira 인증 실패: JIRA_EMAIL과 JIRA_API_TOKEN을 확인하세요.')
+    else if (upstream.status === 404) result = { status: 'missing', summary: null }
+    else if (upstream.ok) {
+      const payload = await upstream.json() as { fields?: { summary?: unknown } }
+      const summary = typeof payload.fields?.summary === 'string' ? payload.fields.summary.trim() : ''
+      if (summary) result = { status: 'ok', summary }
+    }
+  } catch (error) {
+    console.error('Jira 조회 실패:', error)
+  }
+
+  if (jiraLookupCache.size >= 500) {
+    const oldestKey = jiraLookupCache.keys().next().value
+    if (oldestKey) jiraLookupCache.delete(oldestKey)
+  }
+  const lifetimeMinutes = result.status === 'ok' ? 30 : result.status === 'missing' ? 5 : 1
+  jiraLookupCache.set(issueKey, { ...result, expiresAt: Date.now() + lifetimeMinutes * 60 * 1000 })
+  return result
+}
+
+// 저장된 문서 본문에 이 이슈 번호가 실제로 적혀 있는지 확인한다. (NRF26-6이 NRF26-67에 걸리지 않게 경계를 본다)
+const isIssueMentioned = async (db: D1Database, issueKey: string) => {
+  const { results } = await db.prepare('SELECT content FROM terms WHERE instr(content, ?) > 0 LIMIT 50').bind(issueKey).all<{ content: string }>()
+  const pattern = new RegExp('(^|[^A-Z0-9])' + issueKey + '(?![0-9])')
+  return (results || []).some(row => pattern.test(row.content))
+}
+
+// 이슈 제목은 누구나 볼 수 있다. 단, 로그인하지 않은 방문자는 문서에 적힌 이슈만 조회할 수 있어 번호를 추측해 훑을 수 없다.
 app.get('/api/jira/issues/:issueKey', async c => {
   const issueKey = c.req.param('issueKey').toUpperCase()
   if (!/^[A-Z][A-Z0-9]{0,19}-\d+$/.test(issueKey)) {
-    return c.json({ error: '올바른 Jira 이슈 번호가 아닙니다.', summary: null }, 400)
+    return c.json({ key: issueKey, summary: null, status: 'missing', error: '올바른 Jira 이슈 번호가 아닙니다.' }, 400)
   }
-
-  const secrets = c.env as CloudflareBindings & JiraSecrets
-  const hasEmail = Boolean(secrets.JIRA_EMAIL)
-  const hasToken = Boolean(secrets.JIRA_API_TOKEN)
-  if (hasEmail !== hasToken) {
-    return c.json({ key: issueKey, summary: null, error: 'JIRA_EMAIL과 JIRA_API_TOKEN을 함께 설정해야 합니다.' }, 503)
-  }
-  const hasCredentials = hasEmail && hasToken
-  if (hasCredentials && !(await getAuthenticatedUser(c))) {
-    return c.json({ key: issueKey, summary: null, error: '비공개 Jira 요약을 조회하려면 앱 로그인이 필요합니다.' }, 401)
-  }
-
-  const cached = jiraSummaryCache.get(issueKey)
-  if (cached && cached.expiresAt > Date.now()) {
-    c.header('Cache-Control', hasCredentials ? 'private, max-age=3600' : 'public, max-age=3600')
-    return c.json({ key: issueKey, summary: cached.summary })
-  }
-
   try {
-    const headers = new Headers({ Accept: 'application/json' })
-    if (hasCredentials) {
-      headers.set('Authorization', 'Basic ' + btoa(secrets.JIRA_EMAIL + ':' + secrets.JIRA_API_TOKEN))
+    const secrets = c.env as CloudflareBindings & JiraSecrets
+    if (!secrets.JIRA_EMAIL || !secrets.JIRA_API_TOKEN) return c.json({ key: issueKey, summary: null, status: 'unset' })
+    if (!(await getAuthenticatedUser(c)) && !(await isIssueMentioned(c.env.DB, issueKey))) {
+      return c.json({ key: issueKey, summary: null, status: 'locked' })
     }
-    const upstream = await fetch('https://suholab.atlassian.net/rest/api/3/issue/' + encodeURIComponent(issueKey) + '?fields=summary', {
-      headers,
-      redirect: 'follow'
-    })
-    if (upstream.status === 401 || upstream.status === 403) {
-      return c.json({ key: issueKey, summary: null, accessRequired: true })
-    }
-    if (upstream.status === 404) return c.json({ key: issueKey, summary: null, notFound: true })
-    if (!upstream.ok) return c.json({ key: issueKey, summary: null, unavailable: true })
-
-    const payload = await upstream.json() as { fields?: { summary?: unknown } }
-    const summary = typeof payload.fields?.summary === 'string' ? payload.fields.summary.trim() : ''
-    if (!summary) return c.json({ key: issueKey, summary: null, notFound: true })
-
-    if (jiraSummaryCache.size >= 500) {
-      const oldestKey = jiraSummaryCache.keys().next().value
-      if (oldestKey) jiraSummaryCache.delete(oldestKey)
-    }
-    jiraSummaryCache.set(issueKey, { summary, expiresAt: Date.now() + 30 * 60 * 1000 })
-    c.header('Cache-Control', hasCredentials ? 'private, max-age=3600' : 'public, max-age=3600')
-    return c.json({ key: issueKey, summary })
-  } catch {
-    return c.json({ key: issueKey, summary: null, unavailable: true })
+    return c.json({ key: issueKey, ...await lookupJiraIssue(issueKey, secrets) })
+  } catch (error) {
+    console.error('Jira 요약 처리 실패:', error)
+    return c.json({ key: issueKey, summary: null, status: 'error' })
   }
 })
 
@@ -282,10 +294,15 @@ app.get('/api/terms', async c => {
       db.prepare('SELECT source_slug, target_slug FROM term_content_links').all(),
     ])
     const allLinks = [...(legacyLinks || []), ...(contentLinks || [])]
-    const terms = (rawTerms || []).map((term: any) => {
-      const linked = allLinks.flatMap((link: any) => link.source_slug === term.slug ? [link.target_slug] : link.target_slug === term.slug ? [link.source_slug] : [])
-      return normalizeTerm(term, [...new Set(linked)])
-    })
+    // 링크를 한 번만 훑어 문서별 연결 목록을 만든다. 문서마다 전체 링크를 다시 훑으면 문서가 많을 때 급격히 느려진다.
+    const linkedSlugs = new Map<string, Set<string>>()
+    const addLink = (from: string, to: string) => {
+      const linked = linkedSlugs.get(from)
+      if (linked) linked.add(to)
+      else linkedSlugs.set(from, new Set([to]))
+    }
+    allLinks.forEach((link: any) => { addLink(link.source_slug, link.target_slug); addLink(link.target_slug, link.source_slug) })
+    const terms = (rawTerms || []).map((term: any) => normalizeTerm(term, [...(linkedSlugs.get(term.slug) || [])]))
     const slugToId = new Map(terms.map((term: any) => [term.slug, term.id]))
     const edgeKeys = new Set<string>()
     const links = allLinks.flatMap((link: any) => {
@@ -343,26 +360,29 @@ app.post('/api/terms', async c => {
     const existing: any = await db.prepare('SELECT slug, is_test_data FROM terms WHERE slug = ?').bind(slug).first()
     if (existing?.is_test_data && user.role !== 'admin') return c.json({ error: '테스트 문서는 관리자만 수정할 수 있습니다.' }, 403)
     const now = new Date().toISOString()
-    await db.prepare(`INSERT INTO terms (slug, title, content, editor_name, category, tags, updated_at, last_editor_user_id, created_by_user_id, is_test_data)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-      ON CONFLICT(slug) DO UPDATE SET title=excluded.title, content=excluded.content,
-      editor_name=excluded.editor_name, category=excluded.category, tags=excluded.tags,
-      updated_at=excluded.updated_at, last_editor_user_id=excluded.last_editor_user_id`)
-      .bind(slug, title, content, user.display_name, typeof category === 'string' && category.trim() ? category.trim() : null,
-        JSON.stringify(normalizeTags(tags)), now, user.id, user.id).run()
-    await db.prepare(`INSERT INTO term_history (term_slug, title, content, category, tags, editor_user_id, editor_name, action, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(slug, title, content, typeof category === 'string' && category.trim() ? category.trim() : null,
-        JSON.stringify(normalizeTags(tags)), user.id, user.display_name, existing ? 'update' : 'create', now).run()
-
+    const savedCategory = typeof category === 'string' && category.trim() ? category.trim() : null
+    const savedTags = JSON.stringify(normalizeTags(tags))
+    // 문서, 이력, 링크를 한 묶음으로 저장해 중간에 실패해도 일부만 남지 않게 한다.
+    const statements = [
+      db.prepare(`INSERT INTO terms (slug, title, content, editor_name, category, tags, updated_at, last_editor_user_id, created_by_user_id, is_test_data)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        ON CONFLICT(slug) DO UPDATE SET title=excluded.title, content=excluded.content,
+        editor_name=excluded.editor_name, category=excluded.category, tags=excluded.tags,
+        updated_at=excluded.updated_at, last_editor_user_id=excluded.last_editor_user_id`)
+        .bind(slug, title, content, user.display_name, savedCategory, savedTags, now, user.id, user.id),
+      db.prepare(`INSERT INTO term_history (term_slug, title, content, category, tags, editor_user_id, editor_name, action, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(slug, title, content, savedCategory, savedTags, user.id, user.display_name, existing ? 'update' : 'create', now),
+    ]
     if (Array.isArray(linked_slugs)) {
-      await db.prepare('DELETE FROM term_content_links WHERE source_slug = ?').bind(slug).run()
+      statements.push(db.prepare('DELETE FROM term_content_links WHERE source_slug = ?').bind(slug))
       const unique = [...new Set(linked_slugs.filter((value: unknown): value is string => typeof value === 'string' && value.length > 0 && value !== slug))]
       for (const other of unique) {
-        await db.prepare('INSERT OR IGNORE INTO term_content_links (source_slug, target_slug) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM terms WHERE slug = ?)')
-          .bind(slug, other, other).run()
+        statements.push(db.prepare('INSERT OR IGNORE INTO term_content_links (source_slug, target_slug) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM terms WHERE slug = ?)')
+          .bind(slug, other, other))
       }
     }
+    await db.batch(statements)
     return c.json({ message: '저장 완료', slug, editor_name: user.display_name })
   } catch (error: any) {
     return c.json({ error: error.message || '문서 저장에 실패했습니다.' }, 500)

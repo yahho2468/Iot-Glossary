@@ -2,299 +2,265 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 테마 전환 시 버튼 색상이 뒤늦게 애니메이션되는 현상을 방지 */
-html.theme-switching .app-shell,
-html.theme-switching .app-shell * {
-  transition: none !important;
+/* 색은 여기서만 정한다. 컴포넌트는 bg-page, text-muted 같은 이름만 쓴다. */
+:root {
+  --page: 255 255 255;
+  --rail: 246 247 249;
+  --raised: 255 255 255;
+  --hover: 236 239 243;
+  --line: 228 231 236;
+  --field: 208 213 221;
+  --ink: 31 36 48;
+  --soft: 71 84 103;
+  --muted: 95 105 125;
+  --accent: 37 99 235;
+  --accent-soft: 229 237 255;
+  --accent-ink: 29 79 215;
+  --accent-fill: 37 99 235;
+  --accent-fill-hover: 29 79 215;
+  --danger: 180 35 24;
+  --danger-soft: 254 240 238;
+  --danger-fill: 196 40 27;
+  --danger-fill-hover: 165 30 20;
+  --success: 6 118 71;
+  --shadow: 16 24 40;
+  --code-comment: #667085;
+  --code-string: #067647;
+  --code-number: #a15c07;
+  --code-keyword: #1d4fd7;
 }
 
-/* Application-wide dark theme */
 html[data-app-theme="dark"] {
-  color-scheme: dark;
-  background: #0b1220;
+  --page: 22 24 29;
+  --rail: 28 31 37;
+  --raised: 34 38 46;
+  --hover: 44 49 59;
+  --line: 48 53 63;
+  --field: 75 83 97;
+  --ink: 232 235 241;
+  --soft: 200 206 217;
+  --muted: 160 169 184;
+  --accent: 133 171 255;
+  --accent-soft: 35 52 92;
+  --accent-ink: 178 203 255;
+  --accent-fill: 37 99 235;
+  --accent-fill-hover: 56 116 246;
+  --danger: 255 155 143;
+  --danger-soft: 71 36 33;
+  --danger-fill: 196 40 27;
+  --danger-fill-hover: 214 56 42;
+  --success: 108 224 166;
+  --shadow: 0 0 0;
+  --code-comment: #a0a9b8;
+  --code-string: #86dfb0;
+  --code-number: #f3c063;
+  --code-keyword: #9dbcff;
 }
 
-html[data-app-theme="dark"] body {
-  background: #0b1220;
-  color: #e2e8f0;
+body {
+  background: rgb(var(--page));
+  color: rgb(var(--ink));
 }
 
-html[data-app-theme="dark"] .app-shell {
-  color: #e2e8f0;
-  background-color: #0b1220 !important;
+.app-shell {
+  accent-color: rgb(var(--accent-fill));
+  caret-color: rgb(var(--accent));
+  scrollbar-color: rgb(var(--field)) transparent;
+  scrollbar-width: thin;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.app-shell ::selection {
+  background: rgb(var(--accent) / 0.25);
+}
+.app-shell :focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+.app-shell ::placeholder {
+  color: rgb(var(--muted));
+  opacity: 1;
+}
+/* 한국어 단어가 줄 끝에서 쪼개지지 않게 하고, 긴 주소만 중간에서 끊는다. */
+.app-shell {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.app-shell h1,
+.app-shell h2 {
+  text-wrap: balance;
 }
 
-html[data-app-theme="dark"] .app-shell .bg-white {
-  background-color: #172033 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-slate-50 {
-  background-color: #111b2d !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-slate-100 {
-  background-color: #0f172a !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-slate-200 {
-  background-color: #263449 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-blue-50 {
-  background-color: #172d50 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-violet-50 {
-  background-color: #30224f !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-rose-50 {
-  background-color: #45202b !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-emerald-50 {
-  background-color: #123a32 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-amber-50 {
-  background-color: #40351d !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-slate-900,
-html[data-app-theme="dark"] .app-shell .text-slate-800,
-html[data-app-theme="dark"] .app-shell .text-slate-700,
-html[data-app-theme="dark"] .app-shell .text-slate-600 {
-  color: #e2e8f0 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-slate-500,
-html[data-app-theme="dark"] .app-shell .text-slate-400 {
-  color: #a5b4c5 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .border-slate-100,
-html[data-app-theme="dark"] .app-shell .border-slate-200,
-html[data-app-theme="dark"] .app-shell .border-slate-300 {
-  border-color: #334155 !important;
-}
-
-html[data-app-theme="dark"] .app-shell input,
-html[data-app-theme="dark"] .app-shell textarea,
-html[data-app-theme="dark"] .app-shell [contenteditable="true"],
-html[data-app-theme="dark"] .app-shell select {
-  color: #e2e8f0;
-  caret-color: #93c5fd;
-}
-
-html[data-app-theme="dark"] .app-shell input::placeholder,
-html[data-app-theme="dark"] .app-shell textarea::placeholder {
-  color: #94a3b8;
-}
-
-html[data-app-theme="dark"] .app-shell .graph-links {
-  stroke: #475569 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .graph-node text {
-  fill: #e2e8f0 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .prose,
-html[data-app-theme="dark"] .app-shell .prose p,
-html[data-app-theme="dark"] .app-shell .prose li {
-  color: #e2e8f0;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-indigo-50 {
-  background-color: #202b49 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-rose-100 {
-  background-color: #4a2533 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .bg-white\/95 {
-  background-color: rgb(23 32 51 / 96%) !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-indigo-700 {
-  color: #c7d2fe !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-amber-700,
-html[data-app-theme="dark"] .app-shell .text-rose-600,
-html[data-app-theme="dark"] .app-shell .text-rose-700,
-html[data-app-theme="dark"] .app-shell .text-rose-800 {
-  color: #fda4af !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-violet-900,
-html[data-app-theme="dark"] .app-shell .text-violet-700 {
-  color: #ddd6fe !important;
-}
-
-html[data-app-theme="dark"] .app-shell .border-blue-100,
-html[data-app-theme="dark"] .app-shell .border-blue-200,
-html[data-app-theme="dark"] .app-shell .border-blue-300,
-html[data-app-theme="dark"] .app-shell .border-violet-100,
-html[data-app-theme="dark"] .app-shell .border-amber-200,
-html[data-app-theme="dark"] .app-shell .border-rose-200,
-html[data-app-theme="dark"] .app-shell .border-rose-300 {
-  border-color: #475569 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .text-violet-600 {
-  color: #c4b5fd !important;
-}
-
-html[data-app-theme="dark"] .app-shell .border-slate-400 {
-  border-color: #475569 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .prose h1,
-html[data-app-theme="dark"] .app-shell .prose h2,
-html[data-app-theme="dark"] .app-shell .prose h3,
-html[data-app-theme="dark"] .app-shell .prose h4,
-html[data-app-theme="dark"] .app-shell .prose h5,
-html[data-app-theme="dark"] .app-shell .prose h6 {
-  color: #f1f5f9;
-}
-
-
-/* 문서 목록: 왼쪽 카테고리·태그 필터와 오른쪽 문서 테이블을 고정 2열로 배치 */
-.document-list-layout {
-  display: grid;
-  grid-template-columns: minmax(220px, 248px) minmax(0, 1fr);
-  align-items: start;
-  gap: 20px;
+/* 입력 칸은 모두 같은 모양을 쓴다. */
+.field {
   width: 100%;
-  max-width: 1280px;
-  min-width: 0;
-  margin-inline: auto;
+  min-height: 2.5rem;
+  border: 1px solid rgb(var(--field));
+  border-radius: 0.5rem;
+  background: rgb(var(--page));
+  padding: 0.5rem 0.75rem;
+  color: rgb(var(--ink));
+  font-size: 0.875rem;
+}
+.app-shell .field:focus-visible,
+.app-shell .field:focus-within {
+  border-color: rgb(var(--accent));
+  outline: 2px solid rgb(var(--accent) / 0.25);
+  outline-offset: 0;
 }
 
-.document-list-filter-panel {
-  position: sticky;
-  top: 1rem;
-  align-self: start;
-  max-height: calc(100vh - 7rem);
-  overflow-y: auto;
-  min-width: 0;
+.document-editor {
+  overflow-wrap: anywhere;
+}
+.document-editor:empty::before {
+  content: attr(data-placeholder);
+  color: rgb(var(--muted));
+}
+.document-editor img {
+  display: block;
+  max-width: 100%;
+  max-height: 450px;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+}
+.app-shell .document-editor:focus-visible {
+  border-color: rgb(var(--accent));
+  outline: none;
 }
 
-@media (max-width: 767px) {
-  .document-list-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .document-list-filter-panel {
-    position: static;
-    max-height: none;
-  }
+/* 대화상자와 휴대폰 메뉴 */
+.app-shell .app-dialog:focus-visible {
+  outline: none;
+}
+.app-dialog::backdrop {
+  background: rgb(10 14 22 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-dialog[open] { animation: dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .app-drawer[open] { animation-name: drawer-in; animation-duration: 220ms; }
+  @keyframes dialog-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes drawer-in { from { transform: translateX(-100%); } }
 }
 
-@media (hover: hover) {
-/* 명확한 hover 상태: 다크 테마에서 선택 항목이 회색 안개처럼 흐려지지 않도록 대비를 고정 */
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-"]:hover {
-  filter: none !important;
-  opacity: 1 !important;
-  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 18%);
+/* 그래프 */
+.graph-links line {
+  stroke: rgb(var(--field));
+  stroke-width: 1.5;
+}
+.graph-node {
+  cursor: pointer;
+}
+.graph-node-dot {
+  stroke: rgb(var(--rail));
+  stroke-width: 2;
+}
+.graph-node.is-active .graph-node-dot {
+  stroke: rgb(var(--accent));
+  stroke-width: 4;
+}
+.graph-labels text {
+  fill: rgb(var(--ink));
+  stroke: rgb(var(--rail));
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
 }
 
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-50"]:hover {
-  background-color: #26354b !important;
-  color: #f8fafc !important;
+/* 읽기 화면의 본문 */
+.prose {
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-100"]:hover {
-  background-color: #33445d !important;
-  color: #f8fafc !important;
+.prose > :first-child {
+  margin-top: 0;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-slate-200"]:hover {
-  background-color: #40516b !important;
-  color: #ffffff !important;
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.75em 0 0.5em;
+  font-weight: 700;
+  line-height: 1.35;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-50"]:hover {
-  background-color: #1e416b !important;
-  color: #eff6ff !important;
+.prose h1 { font-size: 1.75rem; }
+.prose h2 { font-size: 1.375rem; }
+.prose h3 { font-size: 1.125rem; }
+.prose :is(h4, h5, h6) { font-size: 1rem; }
+.prose :is(p, ul, ol, table, blockquote) {
+  margin: 0 0 1rem;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-100"]:hover {
-  background-color: #285486 !important;
-  color: #ffffff !important;
+.prose a {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent) / 0.4);
+  text-underline-offset: 3px;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-rose-100"]:hover {
-  background-color: #663247 !important;
-  color: #fff1f2 !important;
+.prose a:hover {
+  text-decoration-color: currentColor;
 }
+.prose hr {
+  margin: 2rem 0;
+  border-color: rgb(var(--line));
 }
-
-/* 읽기 화면의 Markdown 블록 스타일 */
-.app-shell .prose :not(pre) > code,
-.app-shell .prose p > code,
-.app-shell .prose li > code {
-  border: 1px solid #cbd5e1;
-  border-radius: 0.35rem;
-  background: #eff6ff;
-  color: #9d174d;
-  padding: 0.12rem 0.35rem;
-  font-size: 0.88em;
+.prose ul { list-style: disc; padding-left: 1.5rem; }
+.prose ol { list-style: decimal; padding-left: 1.5rem; }
+.prose li { margin: 0.25rem 0; }
+.prose blockquote {
+  border-left: 3px solid rgb(var(--field));
+  padding: 0.125rem 0 0.125rem 1rem;
+  color: rgb(var(--soft));
+}
+.prose blockquote p { margin: 0; }
+.prose :not(pre) > code {
+  border-radius: 0.25rem;
+  background: rgb(var(--hover));
+  padding: 0.1rem 0.35rem;
+  font-size: 0.875em;
+}
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.9375rem;
+}
+.prose :is(th, td) {
+  min-width: 6rem;
+  border: 1px solid rgb(var(--line));
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+}
+.prose th {
+  background: rgb(var(--rail));
   font-weight: 600;
 }
-
-.app-shell .prose blockquote {
-  margin: 1rem 0;
-  border-left: 4px solid #64748b;
-  border-radius: 0 0.65rem 0.65rem 0;
-  background: #f1f5f9;
-  padding: 0.65rem 1rem;
-  color: #475569;
-}
-
-.app-shell .prose ul {
-  list-style: disc;
-  padding-left: 1.6rem;
-  margin: 0.65rem 0;
-}
-.app-shell .prose ol {
-  list-style: decimal;
-  padding-left: 1.6rem;
-  margin: 0.65rem 0;
-}
-.app-shell .prose li {
-  margin: 0.25rem 0;
-}
-.app-shell .prose .markdown-task-item {
-  list-style: none;
-  margin-left: -1.2rem;
+.prose .markdown-task-item {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
+  margin-left: -1.5rem;
+  list-style: none;
 }
-.app-shell .prose .markdown-task-item input {
-  width: 0.95rem;
-  height: 0.95rem;
+.prose .markdown-task-item input {
+  width: 1rem;
+  height: 1rem;
   flex: 0 0 auto;
-  accent-color: #2563eb;
+  transform: translateY(0.125rem);
   cursor: pointer;
 }
-.app-shell .prose .markdown-task-item input:focus-visible {
-  outline: 2px solid #60a5fa;
-  outline-offset: 3px;
-}
-.app-shell .prose .markdown-task-item input:disabled {
-  opacity: 1;
-  cursor: pointer;
-}
+.prose-compact { font-size: 0.875rem; }
+.prose-compact h2 { font-size: 1.125rem; }
+.prose-compact h3 { font-size: 1rem; }
+.prose-compact table { font-size: 0.8125rem; }
 
-/* 저장된 코드 블록: 코드 입력 탭 헤더, 프레임, 구문 강조 */
-.markdown-code-panel {
+/* 코드 블록: 읽기 화면과 편집 화면이 같은 모양을 쓴다. */
+.markdown-code-panel,
+.markdown-editor-code-panel {
+  display: block;
   overflow: hidden;
-  margin: 1.1rem 0;
-  border: 1px solid #475569;
-  border-radius: 0.85rem;
-  background: #0b1220;
-  color: #e2e8f0;
-  box-shadow: 0 8px 22px rgb(15 23 42 / 12%);
+  margin: 1rem 0;
+  border: 1px solid rgb(var(--line));
+  border-radius: 0.5rem;
+  background: rgb(var(--rail));
 }
 .markdown-code-toolbar,
 .markdown-editor-code-toolbar {
@@ -302,215 +268,91 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-rose-100"]:hover {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  min-height: 2.55rem;
-  border-bottom: 1px solid #334155;
-  background: #172235;
-  padding: 0.45rem 0.8rem;
-  color: #e2e8f0;
-}
-.markdown-code-tab-label,
-.markdown-editor-code-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: #f8fafc;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.015em;
-}
-.markdown-code-tab-label::before,
-.markdown-editor-code-label::before {
-  content: "";
-  width: 0.48rem;
-  height: 0.48rem;
-  border-radius: 999px;
-  background: #38bdf8;
-  box-shadow: 0 0 0 3px rgb(56 189 248 / 15%);
+  padding: 0.5rem 1rem 0;
+  color: rgb(var(--muted));
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .markdown-editor-code-language {
   max-width: 9rem;
-  border: 1px solid #475569;
-  border-radius: 0.4rem;
-  background: #263449;
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--field));
+  border-radius: 0.375rem;
+  background: rgb(var(--page));
   padding: 0.2rem 0.45rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
+  color: rgb(var(--ink));
+  font-size: 0.8125rem;
 }
 .markdown-code-panel pre {
   overflow-x: auto;
-  margin: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: #0b1220 !important;
-  padding: 1rem 1.1rem !important;
-  color: #e2e8f0 !important;
-  tab-size: 2;
+  padding: 0.5rem 1rem 0.875rem;
 }
-.markdown-code-panel pre code {
-  border: 0 !important;
-  background: transparent !important;
-  color: #e2e8f0 !important;
-  padding: 0 !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.83rem !important;
-  line-height: 1.7;
-  white-space: pre;
-}
-.code-token-comment { color: #94a3b8; font-style: italic; }
-.code-token-string { color: #86efac; }
-.code-token-number { color: #fbbf24; }
-.code-token-keyword { color: #93c5fd; font-weight: 650; }
-
-/* 편집 화면의 /codeblock 전용 코드 입력 패널 */
-.markdown-editor-code-panel {
-  display: block;
-  overflow: hidden;
-  width: 100%;
-  margin: 0.8rem 0;
-  border: 1px solid #64748b;
-  border-radius: 0.85rem;
-  background: #0b1220;
-  box-shadow: 0 0 0 2px rgb(59 130 246 / 8%);
-}
+.markdown-code-panel code,
+.markdown-editor-code-highlight code,
 .markdown-editor-code-input {
-  display: block;
-  width: 100%;
-  min-height: 10rem;
-  resize: vertical;
-  border: 0 !important;
-  border-radius: 0 !important;
-  outline: none;
-  padding: 1rem 1.1rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
-  font-size: 0.84rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Gothic A1", "Malgun Gothic", monospace;
+  font-size: 0.84375rem;
   line-height: 1.7;
   tab-size: 2;
   white-space: pre;
 }
-html[data-app-theme="dark"] .app-shell .prose blockquote {
-  border-left-color: #60a5fa;
-  background: #17263b;
-  color: #cbd5e1;
-}
-html[data-app-theme="dark"] .app-shell .prose :not(pre) > code,
-html[data-app-theme="dark"] .app-shell .prose p > code,
-html[data-app-theme="dark"] .app-shell .prose li > code {
-  border-color: #475569;
-  background: #263449;
-  color: #f9a8d4;
-}
+.code-token-comment { color: var(--code-comment); }
+.code-token-string { color: var(--code-string); }
+.code-token-number { color: var(--code-number); }
+.code-token-keyword { color: var(--code-keyword); font-weight: 600; }
 
-/* 코드 탭 안에서 입력하는 동안에도 구문 색상을 실시간으로 표시 */
+/* 편집 화면 코드 입력: 투명한 입력 칸 아래에 구문 색을 입힌 같은 글자를 깔아 둔다. */
 .markdown-editor-code-surface {
   position: relative;
-  min-height: 10rem;
-  background: #0b1220;
+}
+.markdown-editor-code-highlight,
+.markdown-editor-code-input {
+  min-height: 8rem;
+  padding: 0.5rem 1rem 0.875rem;
 }
 .markdown-editor-code-highlight {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  min-height: 10rem;
-  margin: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: #0b1220 !important;
-  padding: 1rem 1.1rem !important;
   pointer-events: none;
-  color: #dbeafe !important;
-  white-space: pre;
-  tab-size: 2;
-}
-.markdown-editor-code-highlight code {
-  border: 0 !important;
-  background: transparent !important;
-  color: inherit !important;
-  padding: 0 !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.84rem;
-  line-height: 1.7;
-  white-space: pre;
 }
 .markdown-editor-code-input {
   position: relative;
   z-index: 1;
-  box-sizing: border-box;
-  min-height: 10rem;
-  background: transparent !important;
-  color: transparent !important;
-  -webkit-text-fill-color: transparent;
-  caret-color: #7dd3fc !important;
-}
-.markdown-editor-code-input::selection {
-  background: rgb(59 130 246 / 38%);
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-.markdown-editor-code-input::placeholder {
-  color: #64748b !important;
-  -webkit-text-fill-color: #64748b;
-}
-
-/* 표·긴 주소·코드가 좁은 본문 폭을 밀어내지 않게 한다. */
-.app-shell .prose {
-  overflow-wrap: anywhere;
-}
-.app-shell .prose table {
   display: block;
-  max-width: 100%;
-  overflow-x: auto;
+  width: 100%;
+  resize: vertical;
+  background: transparent;
+  color: transparent;
+  caret-color: rgb(var(--ink));
+}
+.app-shell .markdown-editor-code-input:focus-visible {
+  outline-offset: -2px;
 }
 
 /* 휴대폰·터치 기기: 손가락으로 누를 수 있는 크기와, iOS가 입력창을 자동 확대하지 않는 16px 글자 */
 @media (hover: none), (max-width: 767px) {
-  .app-shell .prose,
-  .app-shell h2,
-  .app-shell h3,
-  .app-shell p {
-    word-break: keep-all;
-    overflow-wrap: anywhere;
-  }
-  .app-shell button:not([role="switch"]) {
+  .app-shell button {
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
   .app-shell .touch-row {
     min-height: 2.75rem;
-    font-size: 0.875rem;
   }
-  .app-shell .touch-row input {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-  .app-shell [class*="rounded-full"] > button {
-    min-width: 2rem;
-    min-height: 2rem;
-  }
-  .app-shell button.w-9[role="switch"]::after {
-    content: "";
-    position: absolute;
-    inset: -0.75rem;
-  }
-  .app-shell input:not([type="checkbox"]),
-  .app-shell select,
-  .app-shell textarea,
-  .app-shell [contenteditable="true"],
-  .app-shell .markdown-editor-code-highlight code {
+  .app-shell :is(input:not([type="checkbox"], [type="radio"]), select, textarea, [contenteditable="true"], .markdown-editor-code-highlight code) {
     font-size: 1rem;
   }
-  .app-shell input:not([type="checkbox"]),
-  .app-shell select {
+  .app-shell :is(input:not([type="checkbox"], [type="radio"]), select) {
     min-height: 2.75rem;
   }
   /* 긴 링크가 있는 할 일도 한 문장으로 줄바꿈되게 한다. */
-  .app-shell .prose .markdown-task-item {
+  .prose .markdown-task-item {
     display: block;
   }
-  .app-shell .prose .markdown-task-item input {
+  .prose .markdown-task-item input {
     width: 1.5rem;
     height: 1.5rem;
     margin: 0.375rem 0.5rem 0.375rem 0;
+    transform: none;
     vertical-align: middle;
   }
 }
