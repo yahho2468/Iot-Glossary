@@ -747,7 +747,7 @@ export default function App() {
     void Promise.all(issueKeys.map(async issueKey => {
       let pending = jiraIssueRequestsRef.current.get(issueKey)
       if (!pending) {
-        pending = fetch(API_BASE_URL + '/api/jira/issues/' + encodeURIComponent(issueKey))
+        pending = apiFetch('/api/jira/issues/' + encodeURIComponent(issueKey))
           .then(async response => response.ok ? response.json() : null)
           .then(data => typeof data?.summary === 'string' && data.summary.trim() ? data.summary.trim() : null)
           .catch(() => null)
