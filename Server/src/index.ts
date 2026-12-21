@@ -13,6 +13,8 @@ app.use('/api/*', cors({
 
 type AuthUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
 type AdminSecrets = { DB: D1Database; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_DISPLAY_NAME?: string }
+type JiraSecrets = { JIRA_EMAIL?: string; JIRA_API_TOKEN?: string }
+const jiraSummaryCache = new Map<string, { summary: string; expiresAt: number }>()
 const encoder = new TextEncoder()
 const bytesToHex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const hexToBytes = (value: string) => new Uint8Array(value.match(/.{1,2}/g)?.map(part => Number.parseInt(part, 16)) || [])
@@ -215,6 +217,50 @@ app.post('/api/auth/logout', async c => {
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : ''
   if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
   return c.json({ message: '로그아웃했습니다.' })
+})
+
+app.get('/api/jira/issues/:issueKey', async c => {
+  const issueKey = c.req.param('issueKey').toUpperCase()
+  if (!/^[A-Z][A-Z0-9]{0,19}-\d+$/.test(issueKey)) {
+    return c.json({ error: '올바른 Jira 이슈 번호가 아닙니다.', summary: null }, 400)
+  }
+
+  const cached = jiraSummaryCache.get(issueKey)
+  if (cached && cached.expiresAt > Date.now()) {
+    c.header('Cache-Control', 'public, max-age=3600')
+    return c.json({ key: issueKey, summary: cached.summary })
+  }
+
+  try {
+    const secrets = c.env as CloudflareBindings & JiraSecrets
+    const headers = new Headers({ Accept: 'application/json' })
+    if (secrets.JIRA_EMAIL && secrets.JIRA_API_TOKEN) {
+      headers.set('Authorization', 'Basic ' + btoa(secrets.JIRA_EMAIL + ':' + secrets.JIRA_API_TOKEN))
+    }
+    const upstream = await fetch('https://suholab.atlassian.net/rest/api/3/issue/' + encodeURIComponent(issueKey) + '?fields=summary', {
+      headers,
+      redirect: 'follow'
+    })
+    if (upstream.status === 401 || upstream.status === 403) {
+      return c.json({ key: issueKey, summary: null, accessRequired: true })
+    }
+    if (upstream.status === 404) return c.json({ key: issueKey, summary: null, notFound: true })
+    if (!upstream.ok) return c.json({ key: issueKey, summary: null, unavailable: true })
+
+    const payload = await upstream.json() as { fields?: { summary?: unknown } }
+    const summary = typeof payload.fields?.summary === 'string' ? payload.fields.summary.trim() : ''
+    if (!summary) return c.json({ key: issueKey, summary: null, notFound: true })
+
+    if (jiraSummaryCache.size >= 500) {
+      const oldestKey = jiraSummaryCache.keys().next().value
+      if (oldestKey) jiraSummaryCache.delete(oldestKey)
+    }
+    jiraSummaryCache.set(issueKey, { summary, expiresAt: Date.now() + 30 * 60 * 1000 })
+    c.header('Cache-Control', 'public, max-age=3600')
+    return c.json({ key: issueKey, summary })
+  } catch {
+    return c.json({ key: issueKey, summary: null, unavailable: true })
+  }
 })
 
 app.get('/api/terms', async c => {
