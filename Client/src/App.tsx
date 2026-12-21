@@ -123,12 +123,45 @@ const JIRA_BASE_URL = 'https://suholab.atlassian.net'
 const JIRA_ISSUE_TITLE_OVERRIDES: Record<string, string> = {
   'NRF26-67': 'IoT 용어 사전 개발 기획'
 }
+const DOCUMENT_TEMPLATES = [
+  { id: 'blank', label: '빈 문서', description: '내용 없이 새 문서를 시작합니다.', content: '' },
+  {
+    id: 'basic',
+    label: '기본 문서',
+    description: '개요, 주요 내용, 참고 자료로 구성된 기본 틀입니다.',
+    content: '## 개요\n\n문서의 목적과 핵심 내용을 간단히 작성합니다.\n\n## 주요 내용\n\n- 주요 내용을 입력하세요.\n\n## 참고 자료\n\n- '
+  },
+  {
+    id: 'iot-term',
+    label: '기술 / IoT 용어 정리',
+    description: '기술 개념을 정의, 원리, 특징, 활용 사례 순서로 정리합니다.',
+    content: '## 정의\n\n용어의 의미를 설명합니다.\n\n## 목적 및 필요성\n\n이 기술이 필요한 이유를 작성합니다.\n\n## 동작 원리\n\n기술이 작동하는 과정을 설명합니다.\n\n## 주요 특징\n\n- 특징 1\n- 특징 2\n\n## 활용 사례\n\n## 관련 용어\n\n- '
+  },
+  {
+    id: 'project',
+    label: '프로젝트 / 기획',
+    description: '목표, 범위, 추진 계획, 기대 효과를 정리합니다.',
+    content: '## 배경 및 문제 정의\n\n## 프로젝트 목표\n\n## 범위 및 주요 요구사항\n\n- 요구사항 1\n- 요구사항 2\n\n## 추진 계획\n\n1. 준비 및 조사\n2. 설계 및 구현\n3. 테스트 및 개선\n\n## 기대 효과\n\n## 참고 자료\n\n- '
+  },
+  {
+    id: 'meeting',
+    label: '회의록',
+    description: '회의 정보, 안건, 결정 사항, 후속 작업을 정리합니다.',
+    content: '## 회의 정보\n\n- 일시:\n- 참석자:\n- 장소 / 방식:\n\n## 회의 안건\n\n1. \n\n## 논의 내용\n\n## 결정 사항\n\n- \n\n## 후속 작업\n\n- [ ] 작업 내용 · 담당자 · 기한\n'
+  },
+  {
+    id: 'troubleshooting',
+    label: '문제 해결 / 트러블슈팅',
+    description: '증상, 환경, 원인, 해결 방법과 검증 결과를 기록합니다.',
+    content: '## 문제 증상\n\n## 발생 환경\n\n- 시스템 / 버전:\n- 발생 조건:\n\n## 원인 분석\n\n## 해결 방법\n\n1. \n\n## 검증 결과\n\n## 재발 방지 및 참고 사항\n\n'
+  }
+] as const
 const resolveWikiTarget = (target: string, terms: TermDetail[]) => {
   const normalized = target.trim().toLocaleLowerCase()
   return terms.find(term => term.slug.toLocaleLowerCase() === normalized || term.title.trim().toLocaleLowerCase() === normalized)
 }
 
-const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
+const renderInlineMarkdown = (source: string, terms: TermDetail[] = [], jiraIssueTitles: Record<string, string> = {}) => {
   let text = escapeHtml(source)
   const tokens: string[] = []
   const keep = (html: string) => {
@@ -155,7 +188,7 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = []) => {
   })
   text = text.replace(/\b([A-Z][A-Z0-9]{1,19}-\d+)\b/g, (_match, issueKey) => {
     const url = `${JIRA_BASE_URL}/browse/${issueKey}`
-    const title = JIRA_ISSUE_TITLE_OVERRIDES[issueKey]
+    const title = jiraIssueTitles[issueKey] || JIRA_ISSUE_TITLE_OVERRIDES[issueKey]
     const label = title ? `${issueKey}: ${escapeHtml(title)}` : issueKey
     return keep(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="jira-issue-link" style="color:#2563eb;text-decoration:underline;font-weight:600">${label}</a>`)
   })
@@ -327,7 +360,7 @@ const getTextBeforeEditorCaret = (editor: HTMLElement, range: Range) => {
   return getEditorPlainText(beforeRange.cloneContents())
 }
 
-const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
+const markdownToHtml = (source: string, terms: TermDetail[] = [], jiraIssueTitles: Record<string, string> = {}) => {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const output: string[] = []
   let index = 0
@@ -351,13 +384,13 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       const quoteLines: string[] = [line.replace(/^\s*>>>\s?/, '')]
       index++
       while (index < lines.length && lines[index].trim()) quoteLines.push(lines[index++])
-      output.push(`<blockquote><p>${quoteLines.map(item => renderInlineMarkdown(item, terms)).join('<br />')}</p></blockquote>`)
+      output.push(`<blockquote><p>${quoteLines.map(item => renderInlineMarkdown(item, terms, jiraIssueTitles)).join('<br />')}</p></blockquote>`)
       continue
     }
     if (/^\s*>\s?/.test(line)) {
       const quoteLines: string[] = []
       while (index < lines.length && /^\s*>\s?/.test(lines[index])) quoteLines.push(lines[index++].replace(/^\s*>\s?/, ''))
-      output.push(`<blockquote><p>${quoteLines.map(item => renderInlineMarkdown(item, terms)).join('<br />')}</p></blockquote>`)
+      output.push(`<blockquote><p>${quoteLines.map(item => renderInlineMarkdown(item, terms, jiraIssueTitles)).join('<br />')}</p></blockquote>`)
       continue
     }
 
@@ -365,7 +398,7 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
     if (heading) {
       const level = heading[1].length
       const headingSizes = ['2em', '1.6em', '1.3em', '1.15em', '1.05em', '0.95em']
-      output.push(`<h${level} style="font-size:${headingSizes[level - 1]};font-weight:750;line-height:1.25;margin:0.85em 0 0.4em">${renderInlineMarkdown(heading[2], terms)}</h${level}>`)
+      output.push(`<h${level} style="font-size:${headingSizes[level - 1]};font-weight:750;line-height:1.25;margin:0.85em 0 0.4em">${renderInlineMarkdown(heading[2], terms, jiraIssueTitles)}</h${level}>`)
       index++
       continue
     }
@@ -384,8 +417,8 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
         const itemText = lines[index++].replace(pattern, '')
         const taskMatch = itemText.match(/^\[([ xX])\]\s+(.*)$/)
         items.push(taskMatch
-          ? `<li class="markdown-task-item"><input type="checkbox" data-task-line="${sourceLineIndex}" aria-label="할 일 완료 상태 변경" ${taskMatch[1].toLowerCase() === 'x' ? 'checked' : ''} />${renderInlineMarkdown(taskMatch[2], terms)}</li>`
-          : `<li>${renderInlineMarkdown(itemText, terms)}</li>`)
+          ? `<li class="markdown-task-item"><input type="checkbox" data-task-line="${sourceLineIndex}" aria-label="할 일 완료 상태 변경" ${taskMatch[1].toLowerCase() === 'x' ? 'checked' : ''} />${renderInlineMarkdown(taskMatch[2], terms, jiraIssueTitles)}</li>`
+          : `<li>${renderInlineMarkdown(itemText, terms, jiraIssueTitles)}</li>`)
       }
       output.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`)
       continue
@@ -402,7 +435,7 @@ const markdownToHtml = (source: string, terms: TermDetail[] = []) => {
       !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[index]) &&
       !/^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(lines[index])
     ) paragraph.push(lines[index++])
-    output.push(`<p>${paragraph.map(line => renderInlineMarkdown(line, terms)).join('<br />')}</p>`)
+    output.push(`<p>${paragraph.map(line => renderInlineMarkdown(line, terms, jiraIssueTitles)).join('<br />')}</p>`)
   }
   return output.join('\n')
 }
@@ -430,7 +463,7 @@ const extractWikiLinkedSlugs = (html: string, terms: TermDetail[], selfSlug = ''
 }
 
 // 예전 에디터가 저장한 HTML을 유지하되 허용된 태그/속성만 남겨 안전하게 표시한다.
-const sanitizeLegacyHtml = (html: string) => {
+const sanitizeLegacyHtml = (html: string, jiraIssueTitles: Record<string, string> = {}) => {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const allowedTags = new Set(['P','DIV','BR','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','S','DEL','SUP','SUB','UL','OL','LI','BLOCKQUOTE','PRE','CODE','A','IMG','HR','TABLE','THEAD','TBODY','TR','TH','TD','SPAN','SMALL'])
   const removeTags = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','FORM','INPUT','BUTTON','SVG','MATH'])
@@ -451,8 +484,8 @@ const sanitizeLegacyHtml = (html: string) => {
       element.setAttribute('target', '_blank')
       element.setAttribute('rel', 'noopener noreferrer')
       element.setAttribute('style', 'color:#2563eb;text-decoration:underline;cursor:pointer')
-      const jiraMatch = element.getAttribute('href')?.match(/\/browse\/([A-Z][A-Z0-9]{1,19}-\d+)$/)
-      const jiraTitle = jiraMatch ? JIRA_ISSUE_TITLE_OVERRIDES[jiraMatch[1]] : ''
+      const jiraMatch = element.getAttribute('href')?.match(/\/browse\/([A-Z][A-Z0-9]{0,19}-\d+)$/)
+      const jiraTitle = jiraMatch ? jiraIssueTitles[jiraMatch[1]] || JIRA_ISSUE_TITLE_OVERRIDES[jiraMatch[1]] : ''
       if (jiraMatch && jiraTitle && element.textContent?.trim() === jiraMatch[1]) {
         element.textContent = `${jiraMatch[1]}: ${jiraTitle}`
       }
@@ -469,7 +502,7 @@ const sanitizeLegacyHtml = (html: string) => {
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
   const textNodes: Text[] = []
   while (walker.nextNode()) textNodes.push(walker.currentNode as Text)
-  const issuePattern = /\b([A-Z][A-Z0-9]{1,19}-\d+)\b/g
+  const issuePattern = /\b([A-Z][A-Z0-9]{0,19}-\d+)\b/g
   textNodes.forEach(textNode => {
     const parent = textNode.parentElement
     if (!parent || parent.closest('a, code, pre')) return
@@ -488,7 +521,7 @@ const sanitizeLegacyHtml = (html: string) => {
       anchor.target = '_blank'
       anchor.rel = 'noopener noreferrer'
       anchor.className = 'jira-issue-link'
-      const issueTitle = JIRA_ISSUE_TITLE_OVERRIDES[issueKey]
+      const issueTitle = jiraIssueTitles[issueKey] || JIRA_ISSUE_TITLE_OVERRIDES[issueKey]
       anchor.textContent = issueTitle ? `${issueKey}: ${issueTitle}` : issueKey
       anchor.setAttribute('style', 'color:#2563eb;text-decoration:underline;font-weight:600')
       fragment.append(anchor)
@@ -500,13 +533,13 @@ const sanitizeLegacyHtml = (html: string) => {
   return doc.body.innerHTML
 }
 
-const renderDocumentHtml = (content: string, terms: TermDetail[] = []) => {
+const renderDocumentHtml = (content: string, terms: TermDetail[] = [], jiraIssueTitles: Record<string, string> = {}) => {
   if (!content) return '<p class="text-slate-400 italic">작성된 내용이 없습니다.</p>'
   const markdownWithoutCode = content
     .replace(/```[a-zA-Z0-9+#._-]*[ \t]*\n[\s\S]*?\n```/g, '')
     .replace(/`[^`\n]*`/g, '')
   const containsLegacyHtml = /<\/?(p|div|h[1-6]|ul|ol|li|br|img|strong|em|u|del|s|sup|sub|code|small|hr|a|span|table|blockquote|pre)\b/i.test(markdownWithoutCode)
-  return containsLegacyHtml ? sanitizeLegacyHtml(content) : markdownToHtml(content, terms)
+  return containsLegacyHtml ? sanitizeLegacyHtml(content, jiraIssueTitles) : markdownToHtml(content, terms, jiraIssueTitles)
 }
 
 const getTermPreviewText = (content: string) => {
@@ -535,6 +568,7 @@ export default function App() {
   const taskToggleBusyRef = useRef(false)
   const editorRangeRef = useRef<Range | null>(null)
   const graphPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
+  const jiraIssueRequestsRef = useRef<Map<string, Promise<string | null>>>(new Map())
   const accountMenuRef = useRef<HTMLDivElement | null>(null)
   const historyIndexRef = useRef(0)
   const maxHistoryIndexRef = useRef(0)
@@ -543,6 +577,7 @@ export default function App() {
   const [links, setLinks] = useState<Link[]>([])
   const [allTerms, setAllTerms] = useState<TermDetail[]>([])
   const [selectedTerm, setSelectedTerm] = useState<TermDetail | null>(null)
+  const [jiraIssueTitles, setJiraIssueTitles] = useState<Record<string, string>>({})
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try {
       return localStorage.getItem('iot_theme') === 'dark'
@@ -619,6 +654,7 @@ export default function App() {
   const [historyEntries, setHistoryEntries] = useState<TermHistoryEntry[]>([])
   const [historyBusy, setHistoryBusy] = useState(false)
   const [newTitle, setNewTitle] = useState('')
+  const [newTemplate, setNewTemplate] = useState('basic')
   const [newCategory, setNewCategory] = useState('')
   const [newTagsText, setNewTagsText] = useState('')
   const [createCategorySearch, setCreateCategorySearch] = useState('')
@@ -696,6 +732,36 @@ export default function App() {
       // 저장소 사용이 제한된 환경에서는 현재 화면 테마만 적용한다.
     }
   }, [isDarkMode])
+
+
+  useEffect(() => {
+    const issueSource = currentView === 'edit'
+      ? editContent
+      : currentView === 'detail' ? selectedTerm?.content || '' : ''
+    const issueKeys = [...new Set(
+      [...issueSource.matchAll(/\b([A-Z][A-Z0-9]{0,19}-\d+)\b/g)].map(match => match[1])
+    )].filter(key => !jiraIssueTitles[key] && !JIRA_ISSUE_TITLE_OVERRIDES[key]).slice(0, 40)
+    if (issueKeys.length === 0) return
+
+    let active = true
+    void Promise.all(issueKeys.map(async issueKey => {
+      let pending = jiraIssueRequestsRef.current.get(issueKey)
+      if (!pending) {
+        pending = fetch(API_BASE_URL + '/api/jira/issues/' + encodeURIComponent(issueKey))
+          .then(async response => response.ok ? response.json() : null)
+          .then(data => typeof data?.summary === 'string' && data.summary.trim() ? data.summary.trim() : null)
+          .catch(() => null)
+        jiraIssueRequestsRef.current.set(issueKey, pending)
+      }
+      return [issueKey, await pending] as const
+    })).then(results => {
+      if (!active) return
+      const resolved = Object.fromEntries(results.filter((entry): entry is readonly [string, string] => Boolean(entry[1])))
+      if (Object.keys(resolved).length > 0) setJiraIssueTitles(current => ({ ...current, ...resolved }))
+    })
+
+    return () => { active = false }
+  }, [currentView, selectedTerm?.slug, selectedTerm?.content, editContent, jiraIssueTitles])
 
   useEffect(() => () => {
     if (errorTabTimerRef.current !== null) window.clearTimeout(errorTabTimerRef.current)
@@ -1265,18 +1331,19 @@ export default function App() {
       const sourceDegree = nodeDegrees.get(sourceId) || 1
       const targetDegree = nodeDegrees.get(targetId) || 1
       const defaultStrength = 1 / Math.min(sourceDegree, targetDegree)
-      return largeGraph ? Math.max(0.14, defaultStrength) : defaultStrength
+      const softenedStrength = defaultStrength * 0.7
+      return largeGraph ? Math.max(0.08, softenedStrength) : softenedStrength
     }
 
     const simulation = d3.forceSimulation(simulationNodes as d3.SimulationNodeDatum[])
-      .alpha(largeGraph ? 0.42 : 0.75)
-      .alphaMin(largeGraph ? 0.025 : 0.001)
-      .alphaDecay(largeGraph ? 0.1 : 0.085)
-      .velocityDecay(largeGraph ? 0.42 : 0.5)
-      .force('link', d3.forceLink(simulationLinks as any).id((d: any) => d.id).distance(largeGraph ? 88 : 100).strength(linkStrength).iterations(1))
-      .force('charge', d3.forceManyBody().strength(largeGraph ? -42 : -175).distanceMax(largeGraph ? 125 : 260).theta(largeGraph ? 1.15 : 0.9))
+      .alpha(largeGraph ? 0.3 : 0.5)
+      .alphaMin(largeGraph ? 0.02 : 0.008)
+      .alphaDecay(largeGraph ? 0.1 : 0.12)
+      .velocityDecay(largeGraph ? 0.68 : 0.64)
+      .force('link', d3.forceLink(simulationLinks as any).id((d: any) => d.id).distance(largeGraph ? 96 : 112).strength(linkStrength).iterations(1))
+      .force('charge', d3.forceManyBody().strength(largeGraph ? -28 : -105).distanceMax(largeGraph ? 150 : 220).theta(largeGraph ? 1.15 : 0.9))
       .force('center', d3.forceCenter(width / 2, height / 2))
-      .force('collide', d3.forceCollide().radius(NODE_RADIUS + (largeGraph ? 9 : 13)).iterations(1))
+      .force('collide', d3.forceCollide().radius(NODE_RADIUS + (largeGraph ? 8 : 11)).iterations(1))
       .force('avoid-links', nodeCount <= 300 ? avoidLinkOverlap as any : null)
 
     const linkSelection = container.append('g')
@@ -1300,7 +1367,7 @@ export default function App() {
       .style('pointer-events', 'all')
       .call(d3.drag<SVGGElement, Node>()
         .on('start', (event, d) => {
-          if (!event.active) simulation.alphaTarget(largeGraph ? 0.14 : 0.22).restart()
+          if (!event.active) simulation.alphaTarget(largeGraph ? 0.06 : 0.1).restart()
           d.fx = d.x ?? 0
           d.fy = d.y ?? 0
           d3.select(event.sourceEvent.target.closest('g') || event.sourceEvent.target.parentNode).raise()
@@ -1316,7 +1383,7 @@ export default function App() {
           d.fx = null
           d.fy = null
           if (typeof d.x === 'number' && typeof d.y === 'number') graphPositionsRef.current.set(d.slug, { x: d.x, y: d.y })
-          simulation.alphaTarget(0).alpha(Math.max(simulation.alpha(), largeGraph ? 0.14 : 0.08)).restart()
+          simulation.alphaTarget(0).alpha(Math.max(simulation.alpha(), largeGraph ? 0.05 : 0.07)).restart()
         })
       )
 
@@ -1433,7 +1500,7 @@ export default function App() {
     renderGraphPositions()
     fitView()
     // 첫 화면을 먼저 그린 뒤 제한된 시간 동안 물리 엔진을 실행해 연결선 장력이 실제 배치를 정돈한다.
-    simulation.alpha(largeGraph ? 0.42 : 0.16).restart()
+    simulation.alpha(largeGraph ? 0.22 : 0.1).restart()
 
     return () => {
       simulation.stop()
@@ -1469,6 +1536,7 @@ export default function App() {
       baseSlug = 'term'
     }
     const slug = baseSlug + '-' + Date.now()
+    const initialContent = DOCUMENT_TEMPLATES.find(template => template.id === newTemplate)?.content ?? ''
 
     try {
       const res = await apiFetch('/api/terms', {
@@ -1477,7 +1545,7 @@ export default function App() {
         body: JSON.stringify({
           slug: slug,
           title: newTitle,
-          content: '', 
+          content: initialContent,
           category: categoryToSave || null,
           tags: tagsToSave,
           linked_slugs: []
@@ -1739,6 +1807,7 @@ export default function App() {
   const openCreateModal = () => {
     if (!currentUser) { setIsAuthOpen(true); setAuthError('새 문서를 만들려면 먼저 로그인해주세요.'); return }
     setNewTitle('')
+    setNewTemplate('basic')
     setNewCategory('')
     setNewTagsText('')
     setCreateCategorySearch('')
@@ -2537,12 +2606,17 @@ export default function App() {
                   <h2 className="text-2xl font-black text-slate-900">전체 문서</h2>
                   <p className="mt-1 text-xs text-slate-500">총 {filteredListTerms.length}개</p>
                 </div>
-                {(selectedListCategories.length > 0 || selectedListTags.length > 0) && (
-                  <div className="flex max-w-full flex-wrap gap-1.5">
-                    {selectedListCategories.map(category => <button key={category} type="button" onClick={() => setSelectedListCategories(items => items.filter(value => value !== category))} className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] text-blue-700">{category} ×</button>)}
-                    {selectedListTags.map(tag => <button key={tag} type="button" onClick={() => setSelectedListTags(items => items.filter(value => value !== tag))} className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] text-violet-700">#{tag} ×</button>)}
-                  </div>
-                )}
+                <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+                  {(selectedListCategories.length > 0 || selectedListTags.length > 0) && (
+                    <div className="flex max-w-full flex-wrap gap-1.5">
+                      {selectedListCategories.map(category => <button key={category} type="button" onClick={() => setSelectedListCategories(items => items.filter(value => value !== category))} className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] text-blue-700">{category} ×</button>)}
+                      {selectedListTags.map(tag => <button key={tag} type="button" onClick={() => setSelectedListTags(items => items.filter(value => value !== tag))} className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] text-violet-700">#{tag} ×</button>)}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => { setGraphPreviewTerm(null); setIsGraphModalOpen(true) }} className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">
+                    그래프뷰
+                  </button>
+                </div>
               </div>
 
               <div className="mb-3 flex flex-col gap-2 sm:flex-row">
@@ -2653,7 +2727,7 @@ export default function App() {
                       }
                       openEditView()
                     }}
-                    dangerouslySetInnerHTML={{ __html: renderDocumentHtml(selectedTerm.content || '', allTerms) }}
+                    dangerouslySetInnerHTML={{ __html: renderDocumentHtml(selectedTerm.content || '', allTerms, jiraIssueTitles) }}
                   />
                   <div className="text-xs text-slate-400 border-t border-slate-100 pt-4 flex flex-wrap justify-between gap-2">
                     <span>최종 작업자: <strong className="font-semibold text-slate-600">{selectedTerm.editor_name || '기록 없음'}</strong></span>
@@ -2877,7 +2951,7 @@ export default function App() {
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-800">그래프뷰 확대</h3>
-                <p className="text-[11px] text-slate-500">노드를 클릭하면 문서 미리보기가 열립니다. 드래그로 이동하고 휠로 확대·축소할 수 있습니다.</p>
+                <p className="text-[11px] text-slate-500">{currentView === 'list' ? `현재 검색 및 필터 결과 ${filteredListTerms.length}개 문서를 표시합니다. ` : ''}노드를 클릭하면 문서 미리보기가 열립니다. 드래그로 이동하고 휠로 확대·축소할 수 있습니다.</p>
               </div>
               <button type="button" onClick={() => { setIsGraphModalOpen(false); setGraphPreviewTerm(null) }} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">닫기</button>
             </div>
@@ -2972,6 +3046,19 @@ export default function App() {
                   autoFocus
                   required
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1" htmlFor="new-document-template">문서 템플릿</label>
+                <select
+                  id="new-document-template"
+                  value={newTemplate}
+                  onChange={event => setNewTemplate(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {DOCUMENT_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.label}</option>)}
+                </select>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{DOCUMENT_TEMPLATES.find(template => template.id === newTemplate)?.description}</p>
               </div>
 
               <div>
