@@ -225,16 +225,26 @@ app.get('/api/jira/issues/:issueKey', async c => {
     return c.json({ error: '올바른 Jira 이슈 번호가 아닙니다.', summary: null }, 400)
   }
 
+  const secrets = c.env as CloudflareBindings & JiraSecrets
+  const hasEmail = Boolean(secrets.JIRA_EMAIL)
+  const hasToken = Boolean(secrets.JIRA_API_TOKEN)
+  if (hasEmail !== hasToken) {
+    return c.json({ key: issueKey, summary: null, error: 'JIRA_EMAIL과 JIRA_API_TOKEN을 함께 설정해야 합니다.' }, 503)
+  }
+  const hasCredentials = hasEmail && hasToken
+  if (hasCredentials && !(await getAuthenticatedUser(c))) {
+    return c.json({ key: issueKey, summary: null, error: '비공개 Jira 요약을 조회하려면 앱 로그인이 필요합니다.' }, 401)
+  }
+
   const cached = jiraSummaryCache.get(issueKey)
   if (cached && cached.expiresAt > Date.now()) {
-    c.header('Cache-Control', 'public, max-age=3600')
+    c.header('Cache-Control', hasCredentials ? 'private, max-age=3600' : 'public, max-age=3600')
     return c.json({ key: issueKey, summary: cached.summary })
   }
 
   try {
-    const secrets = c.env as CloudflareBindings & JiraSecrets
     const headers = new Headers({ Accept: 'application/json' })
-    if (secrets.JIRA_EMAIL && secrets.JIRA_API_TOKEN) {
+    if (hasCredentials) {
       headers.set('Authorization', 'Basic ' + btoa(secrets.JIRA_EMAIL + ':' + secrets.JIRA_API_TOKEN))
     }
     const upstream = await fetch('https://suholab.atlassian.net/rest/api/3/issue/' + encodeURIComponent(issueKey) + '?fields=summary', {
@@ -256,7 +266,7 @@ app.get('/api/jira/issues/:issueKey', async c => {
       if (oldestKey) jiraSummaryCache.delete(oldestKey)
     }
     jiraSummaryCache.set(issueKey, { summary, expiresAt: Date.now() + 30 * 60 * 1000 })
-    c.header('Cache-Control', 'public, max-age=3600')
+    c.header('Cache-Control', hasCredentials ? 'private, max-age=3600' : 'public, max-age=3600')
     return c.json({ key: issueKey, summary })
   } catch {
     return c.json({ key: issueKey, summary: null, unavailable: true })
