@@ -186,7 +186,7 @@ const renderInlineMarkdown = (source: string, terms: TermDetail[] = [], jiraIssu
     const url = safeExternalUrl(rawUrl)
     return url ? keep(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline">${label}</a>`) : label
   })
-  text = text.replace(/\b([A-Z][A-Z0-9]{1,19}-\d+)\b/g, (_match, issueKey) => {
+  text = text.replace(/\b([A-Z][A-Z0-9]{0,19}-\d+)\b/g, (_match, issueKey) => {
     const url = `${JIRA_BASE_URL}/browse/${issueKey}`
     const title = jiraIssueTitles[issueKey] || JIRA_ISSUE_TITLE_OVERRIDES[issueKey]
     const label = title ? `${issueKey}: ${escapeHtml(title)}` : issueKey
