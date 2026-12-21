@@ -40,6 +40,15 @@ type DocumentDeletionLog = { id: number; term_slug: string; term_title: string; 
 
 const NODE_RADIUS = 14
 
+// 마우스 없이 손가락으로 쓰는 기기인지 확인한다. 화면 폭이 아니라 입력 방식으로 판단한다.
+const isTouchDevice = () => window.matchMedia('(hover: none)').matches
+
+// 화면 키보드가 가린 부분을 뺀, 실제로 보이는 영역의 아래쪽 경계
+const getVisibleBottom = () => {
+  const viewport = window.visualViewport
+  return viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+}
+
 // 카테고리 이름별 색상을 안정적으로 배정한다. 서로 다른 카테고리는 가능한 한 다른 색조를 사용한다.
 const buildCategoryColorMap = (values: string[]) => {
   const categories = [...new Set(values.map(value => value.trim()).filter(Boolean))]
@@ -566,6 +575,7 @@ export default function App() {
   const graphPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
   const jiraIssueRequestsRef = useRef<Map<string, Promise<string | null>>>(new Map())
   const accountMenuRef = useRef<HTMLDivElement | null>(null)
+  const navMenuRef = useRef<HTMLDivElement | null>(null)
   const historyIndexRef = useRef(0)
   const maxHistoryIndexRef = useRef(0)
 
@@ -609,6 +619,7 @@ export default function App() {
   const [listSearchQuery, setListSearchQuery] = useState('')
   const [selectedListCategories, setSelectedListCategories] = useState<string[]>([])
   const [selectedListTags, setSelectedListTags] = useState<string[]>([])
+  const [isListFilterOpen, setIsListFilterOpen] = useState(false)
   const [listSortOrder, setListSortOrder] = useState<'newest' | 'oldest' | 'title'>('newest')
   
   // 문서 생성 모달 상태
@@ -632,6 +643,7 @@ export default function App() {
   })
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
+  const [isNavMenuOpen, setIsNavMenuOpen] = useState(false)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [authUsername, setAuthUsername] = useState('')
@@ -763,12 +775,13 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!isAccountMenuOpen) return
+    if (!isAccountMenuOpen && !isNavMenuOpen) return
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!accountMenuRef.current?.contains(event.target as globalThis.Node)) setIsAccountMenuOpen(false)
+      if (!navMenuRef.current?.contains(event.target as globalThis.Node)) setIsNavMenuOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsAccountMenuOpen(false)
+      if (event.key === 'Escape') { setIsAccountMenuOpen(false); setIsNavMenuOpen(false) }
     }
     window.addEventListener('pointerdown', closeOnOutsidePointer)
     window.addEventListener('keydown', closeOnEscape)
@@ -776,7 +789,7 @@ export default function App() {
       window.removeEventListener('pointerdown', closeOnOutsidePointer)
       window.removeEventListener('keydown', closeOnEscape)
     }
-  }, [isAccountMenuOpen])
+  }, [isAccountMenuOpen, isNavMenuOpen])
 
   useEffect(() => {
     if (!authToken) { setCurrentUser(null); return }
@@ -1016,6 +1029,7 @@ export default function App() {
     setAuthToken('')
     setCurrentUser(null)
     setIsAccountMenuOpen(false)
+    setIsNavMenuOpen(false)
     try { localStorage.removeItem('iot_auth_token') } catch {}
   }
 
@@ -1147,10 +1161,11 @@ export default function App() {
     if (currentView === 'home' || nodes.length === 0) return
 
     const graphBounds = graphElement.getBoundingClientRect()
-    const width = isGraphModalOpen ? Math.max(960, Math.round(graphBounds.width)) : 340
-    const height = isGraphModalOpen ? Math.max(680, Math.round(graphBounds.height)) : 340
-    if (isGraphModalOpen) graphElement.setAttribute('viewBox', `0 0 ${width} ${height}`)
-    else graphElement.removeAttribute('viewBox')
+    const width = isGraphModalOpen ? Math.max(320, Math.round(graphBounds.width)) : Math.round(graphBounds.width) || 340
+    const height = isGraphModalOpen ? Math.max(320, Math.round(graphBounds.height)) : Math.round(graphBounds.height) || 340
+    graphElement.setAttribute('viewBox', `0 0 ${width} ${height}`)
+    // 본문 옆 작은 그래프에서는 한 손가락 동작을 페이지 스크롤에 양보한다. 노드 탭과 두 손가락 확대는 그대로 동작한다.
+    const yieldsTouchToPage = !isGraphModalOpen && isTouchDevice()
     const activeSlug = isGraphModalOpen && graphPreviewTerm
       ? graphPreviewTerm.slug
       : currentView === 'detail' ? selectedTerm?.slug || ''
@@ -1242,6 +1257,7 @@ export default function App() {
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.05, 4])
+      .filter(event => (!event.ctrlKey || event.type === 'wheel') && !event.button && !(yieldsTouchToPage && event.touches?.length === 1))
       .on('zoom', event => {
         container.attr('transform', event.transform)
         const showLabels = nodeCount <= labelThreshold || event.transform.k >= 1.25
@@ -1357,6 +1373,7 @@ export default function App() {
     nodeGroups
       .style('pointer-events', 'all')
       .call(d3.drag<SVGGElement, Node>()
+        .filter(event => !event.ctrlKey && !event.button && !(yieldsTouchToPage && event.touches))
         .on('start', (event, d) => {
           if (!event.active) simulation.alphaTarget(largeGraph ? 0.06 : 0.1).restart()
           d.fx = d.x ?? 0
@@ -1761,6 +1778,13 @@ export default function App() {
     }
   }
 
+  const openFeedback = () => {
+    if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return }
+    setIsFeedbackOpen(true)
+  }
+
+  const openLogin = () => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }
+
   const openDocumentList = () => {
     setSearchQuery('')
     setListSearchQuery('')
@@ -1911,7 +1935,7 @@ export default function App() {
     const dropdownWidth = Math.min(360, window.innerWidth - 24)
     const dropdownHeight = 220
     const left = Math.max(12, Math.min(caretRect.left, window.innerWidth - dropdownWidth - 12))
-    const top = window.innerHeight - caretRect.bottom > dropdownHeight + 16
+    const top = getVisibleBottom() - caretRect.bottom > dropdownHeight + 16
       ? caretRect.bottom + 8
       : Math.max(12, caretRect.top - dropdownHeight - 8)
     setWikiLinkPosition({ top, left })
@@ -1997,7 +2021,7 @@ export default function App() {
     const caretRect = range.getBoundingClientRect()
     const dropdownWidth = Math.min(300, window.innerWidth - 24)
     const left = Math.max(12, Math.min(caretRect.left, window.innerWidth - dropdownWidth - 12))
-    const top = window.innerHeight - caretRect.bottom > 250
+    const top = getVisibleBottom() - caretRect.bottom > 250
       ? caretRect.bottom + 8
       : Math.max(12, caretRect.top - 230)
     setMarkdownPosition({ top, left })
@@ -2292,19 +2316,19 @@ export default function App() {
   const graphCategories = [...new Set(graphDisplayNodes.map(node => (node.category || '').trim()))].sort((a, b) => a.localeCompare(b, 'ko'))
 
   return (
-    <div data-app-theme={isDarkMode ? 'dark' : 'light'} className="app-shell flex flex-col w-screen h-screen bg-slate-100 font-sans overflow-hidden">
+    <div data-app-theme={isDarkMode ? 'dark' : 'light'} className="app-shell flex flex-col w-full h-dvh bg-slate-100 font-sans overflow-hidden">
       {/* 상단 네비게이션바 */}
-      <header className="flex flex-wrap justify-between items-center gap-3 px-5 py-3 bg-white border-b border-slate-200 shadow-sm shrink-0">
+      <header className="flex justify-between items-center gap-2 px-2 py-2 sm:px-4 lg:flex-wrap lg:gap-3 lg:px-5 lg:py-3 bg-white border-b border-slate-200 shadow-sm shrink-0">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1">
             <button type="button" onClick={goBack} disabled={!canGoBack && !(currentView === 'detail' || currentView === 'edit')} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="이전 화면으로" title="뒤로">←</button>
             <button type="button" onClick={goForward} disabled={!canGoForward} className="rounded-lg px-2 py-1 text-xl font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="다음 화면으로" title="앞으로">→</button>
           </div>
-          <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="text-xl font-extrabold text-blue-600 cursor-pointer">IoT Glossary</h1>
-          <button type="button" onClick={openDocumentList} aria-label="전체 문서 목록 열기" aria-current={currentView === 'list' ? 'page' : undefined} className="ml-1 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">모든 문서 보기</button>
+          <h1 onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="whitespace-nowrap text-lg font-extrabold text-blue-600 cursor-pointer sm:text-xl">IoT Glossary</h1>
+          <button type="button" onClick={openDocumentList} aria-label="전체 문서 목록 열기" aria-current={currentView === 'list' ? 'page' : undefined} className="ml-1 hidden shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 lg:block">모든 문서 보기</button>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <button onClick={() => { if (!currentUser) { setIsAuthOpen(true); setAuthError('피드백을 보내려면 로그인해주세요.'); return } setIsFeedbackOpen(true) }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
+        <div className="hidden flex-wrap items-center justify-end gap-2 lg:flex">
+          <button onClick={openFeedback} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">피드백 신고</button>
           {currentUser?.role === 'admin' && (
             <button type="button" onClick={openAdminPage} className={`rounded-xl border px-3 py-2 text-sm font-bold transition ${currentView === 'admin' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>관리자 페이지</button>
           )}
@@ -2330,9 +2354,43 @@ export default function App() {
               )}
             </div>
           ) : (
-            <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setIsAuthOpen(true) }} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
+            <button type="button" onClick={openLogin} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">로그인 / 가입</button>
           )}
           <button onClick={openCreateModal} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-blue-700 transition">새 문서 생성</button>
+        </div>
+
+        {/* 좁은 화면: 자주 쓰는 '새 문서'만 남기고 나머지는 메뉴로 모은다. */}
+        <div className="flex shrink-0 items-center gap-1 lg:hidden">
+          <button type="button" onClick={openCreateModal} aria-label="새 문서 생성" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-bold text-white transition hover:bg-blue-700">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <span className="hidden sm:inline">새 문서 생성</span>
+          </button>
+          <div ref={navMenuRef} className="relative">
+            <button type="button" onClick={() => setIsNavMenuOpen(value => !value)} aria-label="메뉴" aria-expanded={isNavMenuOpen} aria-controls="nav-menu" className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={isNavMenuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
+            </button>
+            {isNavMenuOpen && (
+              <nav id="nav-menu" aria-label="주 메뉴" className="absolute right-0 top-full z-[90] mt-2 flex w-64 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-slate-200 bg-white p-2 text-sm font-semibold text-slate-700 shadow-xl">
+                {currentUser && <p className="truncate px-3 pb-2 pt-1 text-xs font-normal text-slate-500">{currentUser.display_name} · @{currentUser.username}{currentUser.role === 'admin' ? ' · 관리자' : ''}</p>}
+                <button type="button" onClick={() => { setIsNavMenuOpen(false); openDocumentList() }} aria-current={currentView === 'list' ? 'page' : undefined} className="rounded-lg px-3 text-left hover:bg-slate-100">모든 문서 보기</button>
+                <button type="button" onClick={() => { setIsNavMenuOpen(false); openFeedback() }} className="rounded-lg px-3 text-left hover:bg-slate-100">피드백 신고</button>
+                {currentUser?.role === 'admin' && <button type="button" onClick={() => { setIsNavMenuOpen(false); openAdminPage() }} aria-current={currentView === 'admin' ? 'page' : undefined} className="rounded-lg px-3 text-left hover:bg-slate-100">관리자 페이지</button>}
+                {currentUser ? (
+                  <>
+                    <button type="button" role="switch" aria-checked={isDarkMode} onClick={() => setIsDarkMode(value => !value)} className="flex min-h-11 items-center justify-between rounded-lg px-3 text-left hover:bg-slate-100">
+                      다크 모드
+                      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${isDarkMode ? 'bg-blue-600' : 'bg-slate-300'}`}>
+                        <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${isDarkMode ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => void handleLogout()} className="mt-1 border-t border-slate-100 px-3 text-left text-slate-500">로그아웃</button>
+                  </>
+                ) : (
+                  <button type="button" onClick={() => { setIsNavMenuOpen(false); openLogin() }} className="rounded-lg px-3 text-left text-blue-700 hover:bg-slate-100">로그인 / 가입</button>
+                )}
+              </nav>
+            )}
+          </div>
         </div>
       </header>
 
@@ -2359,9 +2417,9 @@ export default function App() {
       )}
 
       {/* 메인 콘텐츠 영역 */}
-      <main className="flex-1 overflow-y-auto p-8 relative flex items-start justify-center">
+      <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 relative flex items-start justify-center">
         {currentView === 'home' && (
-          <div className="w-full max-w-xl flex flex-col items-center justify-center gap-6 text-center relative mt-20">
+          <div className="w-full max-w-xl flex flex-col items-center justify-center gap-6 text-center relative mt-8 sm:mt-20">
             <div className="flex flex-col gap-2">
               <h2 className="text-3xl font-black text-slate-800">IoT 지식 용어 사전</h2>
               <p className="text-sm text-slate-500">원하는 문서의 제목을 검색해 보세요.</p>
@@ -2393,7 +2451,7 @@ export default function App() {
                           <span className="block text-[11px] text-slate-400 truncate">{[term.category, ...parseTags(term.tags).map(tag => `#${tag}`)].filter(Boolean).join(' · ')}</span>
                         )}
                       </div>
-                      <span className="text-xs text-slate-400 font-mono shrink-0">{term.slug}</span>
+                      <span className="hidden text-xs text-slate-400 font-mono shrink-0 sm:block">{term.slug}</span>
                     </div>
                   ))}
                 </div>
@@ -2403,7 +2461,7 @@ export default function App() {
             {/* 아래 최근 방문 페이지 4개 목록 영역 */}
             <div className="w-full flex flex-col gap-3 text-left mt-2">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">최근 방문 페이지</span>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {recentSlugs.map((slug) => {
                   const term = allTerms.find(t => t.slug === slug)
                   if (!term) return null
@@ -2448,7 +2506,7 @@ export default function App() {
             </div>
 
             {adminTab === 'load-test' && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <div className="mb-4 border-b border-slate-100 pb-3">
                   <h3 className="text-lg font-bold text-slate-900">그래프 과부하 테스트</h3>
                   <p className="mt-1 text-xs text-slate-500">일반 문서와 구분되는 테스트 노드를 생성하고 정리합니다.</p>
@@ -2478,7 +2536,7 @@ export default function App() {
             )}
 
             {adminTab === 'feedback' && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div><h3 className="text-lg font-bold text-slate-900">피드백 수신함</h3><p className="mt-1 text-xs text-slate-500">피드백 데이터 초기화는 Cloudflare D1에서 SQL 명령으로만 할 수 있습니다.</p></div>
                   <button type="button" onClick={() => void loadFeedbackInbox()} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">새로고침</button>
@@ -2506,7 +2564,7 @@ export default function App() {
             )}
 
             {adminTab === 'deletions' && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div><h3 className="text-lg font-bold text-slate-900">문서 삭제 로그</h3><p className="mt-1 text-xs text-slate-500">최근 삭제된 일반 문서 최대 300건을 표시합니다. 테스트 노드 일괄 삭제는 제외됩니다.</p></div>
                   <button type="button" onClick={() => void loadDeletionLogs()} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">새로고침</button>
@@ -2532,19 +2590,24 @@ export default function App() {
 
         {currentView === 'list' && (
           <div className="document-list-layout">
-            <aside className="document-list-filter-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-5 flex items-center justify-between">
-                <h2 className="text-sm font-black text-slate-800">필터</h2>
+            <aside className="document-list-filter-panel rounded-2xl border border-slate-200 bg-white px-4 py-1 shadow-sm md:py-4">
+              <div className="flex items-center justify-between gap-2 md:mb-5">
+                <h2 className="hidden text-sm font-black text-slate-800 md:block">필터</h2>
+                <button type="button" onClick={() => setIsListFilterOpen(value => !value)} aria-expanded={isListFilterOpen} aria-controls="list-filters" className="flex flex-1 items-center gap-2 text-left text-sm font-black text-slate-800 md:hidden">
+                  <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 transition-transform ${isListFilterOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                  필터{selectedListCategories.length + selectedListTags.length > 0 ? ` ${selectedListCategories.length + selectedListTags.length}개 적용` : ''}
+                </button>
                 {(selectedListCategories.length > 0 || selectedListTags.length > 0 || listSearchQuery) && (
                   <button type="button" onClick={() => { setSelectedListCategories([]); setSelectedListTags([]); setListSearchQuery('') }} className="text-[11px] font-semibold text-blue-600 hover:underline">초기화</button>
                 )}
               </div>
 
+              <div id="list-filters" className={`${isListFilterOpen ? 'mt-3' : 'hidden'} md:mt-0 md:block`}>
               <section className="mb-6">
                 <h3 className="mb-3 text-xs font-bold text-slate-500">카테고리</h3>
                 <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
                   {categories.map(category => (
-                    <label key={category} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <label key={category} className="touch-row flex cursor-pointer items-center gap-2 text-xs text-slate-700">
                       <input type="checkbox" checked={selectedListCategories.includes(category)} onChange={event => setSelectedListCategories(current => event.target.checked ? [...current, category] : current.filter(value => value !== category))} className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                       <span className="min-w-0 flex-1 truncate">{category}</span>
                       <span className="text-[10px] tabular-nums text-slate-400">{listFacetCounts.categoryCounts.get(category) || 0}</span>
@@ -2558,7 +2621,7 @@ export default function App() {
                 <h3 className="mb-3 text-xs font-bold text-slate-500">태그</h3>
                 <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
                   {listTagOptions.map(tag => (
-                    <label key={tag} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <label key={tag} className="touch-row flex cursor-pointer items-center gap-2 text-xs text-slate-700">
                       <input type="checkbox" checked={selectedListTags.includes(tag)} onChange={event => setSelectedListTags(current => event.target.checked ? [...current, tag] : current.filter(value => value !== tag))} className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                       <span className="min-w-0 flex-1 truncate">#{tag}</span>
                       <span className="text-[10px] tabular-nums text-slate-400">{listFacetCounts.tagCounts.get(tag) || 0}</span>
@@ -2567,6 +2630,7 @@ export default function App() {
                   {listTagOptions.length === 0 && <p className="text-[11px] text-slate-400">등록된 태그가 없습니다.</p>}
                 </div>
               </section>
+              </div>
             </aside>
 
             <section className="min-w-0 flex-1">
@@ -2601,25 +2665,26 @@ export default function App() {
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="hidden grid-cols-[64px_minmax(0,1fr)_170px_150px_28px] items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-semibold text-slate-500 md:grid">
+                <div className="hidden grid-cols-[64px_minmax(0,1fr)_170px_150px_28px] items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-semibold text-slate-500 lg:grid">
                   <span>번호</span><span>문서</span><span>카테고리 / 태그</span><span>최근 수정</span><span />
                 </div>
                 {sortedListTerms.map((term, index) => (
-                  <button key={term.id || term.slug} type="button" onClick={() => void fetchTermDetail(term.slug)} className="grid w-full grid-cols-[42px_minmax(0,1fr)_22px] items-center gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-blue-50/70 md:grid-cols-[64px_minmax(0,1fr)_170px_150px_28px]">
+                  <button key={term.id || term.slug} type="button" onClick={() => void fetchTermDetail(term.slug)} className="grid w-full grid-cols-[42px_minmax(0,1fr)_22px] items-center gap-3 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-blue-50/70 lg:grid-cols-[64px_minmax(0,1fr)_170px_150px_28px]">
                     <span className="text-[11px] font-mono text-slate-400">No.{term.id || index + 1}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-800">{term.title}</span>
                       <span className="mt-1 block truncate text-[11px] text-slate-500">{getTermPreviewText(term.content).slice(0, 100) || term.slug}</span>
-                      <span className="mt-2 flex flex-wrap gap-1 md:hidden">
+                      <span className="mt-2 flex flex-wrap items-center gap-1 lg:hidden">
                         {term.category && <span className="rounded-md border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600">{term.category}</span>}
                         {parseTags(term.tags).map(tag => <span key={tag} className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">#{tag}</span>)}
+                        <span className="ml-1 text-[11px] tabular-nums text-slate-500">{formatKoreanDateTime(term.updated_at)}</span>
                       </span>
                     </span>
-                    <span className="hidden min-w-0 md:block">
+                    <span className="hidden min-w-0 lg:block">
                       {term.category && <span className="mb-1 block truncate rounded-full border border-slate-200 px-2 py-1 text-center text-[10px] text-slate-600">{term.category}</span>}
                       <span className="block truncate text-[10px] text-slate-400">{parseTags(term.tags).map(tag => `#${tag}`).join(' ') || '태그 없음'}</span>
                     </span>
-                    <span className="hidden text-[11px] tabular-nums text-slate-400 md:block">{formatKoreanDateTime(term.updated_at)}</span>
+                    <span className="hidden text-[11px] tabular-nums text-slate-400 lg:block">{formatKoreanDateTime(term.updated_at)}</span>
                     <span className="text-right text-lg text-slate-400">›</span>
                   </button>
                 ))}
@@ -2633,16 +2698,16 @@ export default function App() {
           </div>
         )}
         {(currentView === 'detail' || currentView === 'edit') && (
-          <div className="w-full max-w-7xl flex gap-8 items-start justify-center">
+          <div className="w-full max-w-7xl flex flex-col gap-4 items-stretch lg:flex-row lg:gap-8 lg:items-start lg:justify-center">
             {/* 메인 컨텐츠 박스 */}
-            <div className="flex-1 bg-white p-8 rounded-2xl shadow-sm border border-slate-200 flex flex-col min-h-[750px]">
+            <div className="min-w-0 flex-1 bg-white p-4 sm:p-6 lg:p-8 rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:min-h-[750px]">
               {currentView === 'detail' && selectedTerm && (
                 <div className="flex flex-col gap-6">
-                  <div className="border-b border-slate-100 pb-4 flex justify-between items-center">
-                    <div>
-                      <h3 className="text-3xl font-black text-slate-900 mb-1">{selectedTerm.title}</h3>
+                  <div className="border-b border-slate-100 pb-4 flex flex-col gap-4 lg:flex-row lg:justify-between lg:items-center">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-2xl font-black text-slate-900 mb-1 sm:text-3xl">{selectedTerm.title}</h3>
                       <div className="flex flex-wrap gap-2 items-center">
-                        <span className="text-xs bg-slate-100 text-slate-500 font-mono px-2.5 py-1 rounded-md">slug: {selectedTerm.slug}</span>
+                        <span className="break-all text-xs bg-slate-100 text-slate-500 font-mono px-2.5 py-1 rounded-md">slug: {selectedTerm.slug}</span>
                         <span className="text-xs rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-700">마지막 작업자: {selectedTerm.editor_name || '기록 없음'}</span>
                         {(selectedTerm.linked_slugs || []).length > 0 && <span className="text-xs bg-blue-50 text-blue-600 px-2.5 py-1 rounded-md">연결된 노드 {selectedTerm.linked_slugs?.length}개</span>}
                         {selectedTerm.category && <span className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md">{selectedTerm.category}</span>}
@@ -2653,8 +2718,10 @@ export default function App() {
                         </div>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                      <button type="button" onClick={openEditView} className="hidden rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white [@media(hover:none)]:inline-block">수정</button>
                       <button type="button" onClick={() => void loadTermHistory(selectedTerm.slug)} className="text-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 font-bold text-blue-700 hover:bg-blue-100">변경 이력</button>
+                      <button type="button" onClick={() => { setGraphPreviewTerm(null); setIsGraphModalOpen(true) }} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 lg:hidden">그래프뷰</button>
                       <button
                         onClick={() => handleDelete(selectedTerm.slug)}
                         className="text-sm bg-rose-50 text-rose-700 font-bold px-3 py-2 rounded-xl hover:bg-rose-100 transition border border-rose-200"
@@ -2663,7 +2730,7 @@ export default function App() {
                       </button>
                       <button
                         onClick={() => setCurrentView('home')}
-                        className="text-sm bg-slate-100 text-slate-700 font-bold px-4 py-2 rounded-xl hover:bg-slate-200 transition"
+                        className="hidden text-sm bg-slate-100 text-slate-700 font-bold px-4 py-2 rounded-xl hover:bg-slate-200 transition sm:inline-block"
                       >
                         홈으로
                       </button>
@@ -2694,6 +2761,8 @@ export default function App() {
                         spoiler.style.color = 'inherit'
                         return
                       }
+                      // 터치 화면에서는 읽다가 실수로 건드리기 쉬우므로 '수정' 버튼으로만 편집을 시작한다.
+                      if (isTouchDevice()) return
                       openEditView()
                     }}
                     dangerouslySetInnerHTML={{ __html: renderDocumentHtml(selectedTerm.content || '', allTerms, jiraIssueTitles) }}
@@ -2707,10 +2776,10 @@ export default function App() {
 
               {currentView === 'edit' && (
                 <div className="flex flex-col flex-1 gap-6" onKeyDown={handleEditKeyDown}>
-                  <div className="border-b border-slate-100 pb-4 flex justify-between items-center">
-                    <div className="flex items-center gap-4">
-                      <div>
-                        <h3 className="text-xl font-black text-slate-800">{editTitle}</h3>
+                  <div className="sticky -top-3 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-2xl border-b border-slate-100 bg-white px-4 py-3 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6 lg:static lg:m-0 lg:flex-nowrap lg:rounded-none lg:px-0 lg:pb-4 lg:pt-0">
+                    <div className="flex min-w-0 max-w-full items-center justify-between gap-4 max-sm:w-full">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-lg lg:whitespace-normal lg:text-xl font-black text-slate-800">{editTitle}</h3>
                         <span className="text-xs text-slate-400">
                           {editLinkedSlugs.length ? `연결된 노드 ${editLinkedSlugs.length}개` : '연결된 노드 없음'}
                         </span>
@@ -2724,23 +2793,23 @@ export default function App() {
                           setMetaTagSearch('')
                           setIsMetaModalOpen(true)
                         }}
-                        className="text-xs bg-slate-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl hover:bg-slate-200 transition border border-slate-200"
+                        className="shrink-0 text-xs bg-slate-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl hover:bg-slate-200 transition border border-slate-200"
                       >
                         설정 변경
                       </button>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-2 max-sm:w-full lg:gap-3">
                       <button
                         type="button"
                         onClick={handleCancelEdit}
-                        className="bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-300 transition"
+                        className="max-sm:flex-1 bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-300 transition"
                       >
                         취소
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSaveEdit()}
-                        className="bg-emerald-600 text-white px-5 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-emerald-700 transition"
+                        className="max-sm:flex-1 bg-emerald-600 text-white px-5 py-2 rounded-xl text-sm font-bold shadow-md hover:bg-emerald-700 transition"
                       >
                         저장하기
                       </button>
@@ -2830,7 +2899,7 @@ export default function App() {
                         event.stopPropagation()
                         window.open(anchor.href, '_blank', 'noopener,noreferrer')
                       }}
-                      className="prose prose-sm max-w-none w-full flex-1 min-h-[550px] whitespace-pre-wrap overflow-y-auto bg-white border border-slate-300 rounded-xl p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 [&_a]:text-blue-600 [&_a]:underline"
+                      className="prose prose-sm max-w-none w-full flex-1 min-h-[50dvh] lg:min-h-[550px] whitespace-pre-wrap overflow-y-auto bg-white border border-slate-300 rounded-xl p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 [&_a]:text-blue-600 [&_a]:underline"
                     />
                   </div>
                 </div>
@@ -2838,15 +2907,15 @@ export default function App() {
             </div>
 
             {/* 우측 그래프뷰 영역 (sticky top-8 적용하여 스크롤 시 화면 고정) */}
-            <div className="w-[372px] bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center sticky top-8">
+            <div className="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center lg:w-[372px] lg:shrink-0 lg:sticky lg:top-8">
               <div className="flex w-full items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-400">그래프뷰</span>
                 <button type="button" onClick={() => { setGraphPreviewTerm(null); setIsGraphModalOpen(true) }} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700">
                   확대
                 </button>
               </div>
-              <div className="bg-slate-50 rounded-xl overflow-hidden border border-slate-100 cursor-grab active:cursor-grabbing">
-                <svg ref={minimapRef} width="340" height="340" className="w-[340px] h-[340px]"></svg>
+              <div className="w-full bg-slate-50 rounded-xl overflow-hidden border border-slate-100 lg:w-auto cursor-grab active:cursor-grabbing">
+                <svg ref={minimapRef} width="340" height="340" className="h-[280px] w-full touch-pan-y lg:h-[340px] lg:w-[340px]"></svg>
                 <div className="w-full max-h-20 overflow-y-auto flex flex-wrap gap-x-3 gap-y-1 px-1 pt-2">
                   {graphCategories.slice(0, 12).map(category => (
                     <span key={category || '__uncategorized__'} className="inline-flex items-center gap-1 text-[10px] text-slate-500">
@@ -2864,7 +2933,7 @@ export default function App() {
 
       {isAuthOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-          <form onSubmit={handleAuthSubmit} className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <form onSubmit={handleAuthSubmit} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div><h3 className="text-lg font-bold text-slate-900">{authMode === 'login' ? '계정 로그인' : '사용자 계정 만들기'}</h3></div>
               <button type="button" onClick={() => setIsAuthOpen(false)} className="text-xl font-bold text-slate-400 hover:text-slate-700">×</button>
@@ -2884,7 +2953,7 @@ export default function App() {
 
       {isFeedbackOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-          <form onSubmit={submitFeedback} className="flex w-full max-w-lg flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <form onSubmit={submitFeedback} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between"><div><h3 className="text-lg font-bold text-slate-900">피드백 / 오류 신고</h3><p className="mt-1 text-xs text-slate-500">신고자: {currentUser?.display_name || '로그인 필요'}</p></div><button type="button" onClick={() => setIsFeedbackOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
             <textarea required minLength={5} maxLength={3000} rows={7} value={feedbackMessage} onChange={event => setFeedbackMessage(event.target.value)} placeholder="문제 상황이나 개선 의견을 자세히 적어주세요." className="w-full resize-y rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-800" />
             <div className="flex items-center justify-between text-[11px] text-slate-400"><span>접수 내용은 관리자 계정에서만 확인할 수 있습니다.</span><span>{feedbackMessage.length}/3000</span></div>
@@ -2895,7 +2964,7 @@ export default function App() {
 
       {isHistoryOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-lg font-bold text-slate-900">문서 변경 이력</h3><p className="text-xs text-slate-500">작업자와 저장 당시 본문 스냅샷을 확인할 수 있습니다.</p></div><button type="button" onClick={() => setIsHistoryOpen(false)} className="text-xl font-bold text-slate-400">×</button></div>
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {historyBusy && <p className="text-sm text-slate-500">변경 이력을 불러오는 중...</p>}
@@ -2915,18 +2984,18 @@ export default function App() {
 
       {isGraphModalOpen && (
         <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-1.5 sm:p-2">
-          <div className="flex h-[98vh] max-h-[98vh] w-[99vw] max-w-none flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
+          <div className="flex h-[98dvh] max-h-[98dvh] w-[99vw] max-w-none flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2 sm:px-5 sm:py-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-800">그래프뷰 확대</h3>
-                <p className="text-[11px] text-slate-500">{currentView === 'list' ? `현재 검색 및 필터 결과 ${filteredListTerms.length}개 문서를 표시합니다. ` : ''}노드를 클릭하면 문서 미리보기가 열립니다. 드래그로 이동하고 휠로 확대·축소할 수 있습니다.</p>
+                <p className="text-[11px] text-slate-500">{currentView === 'list' ? `현재 검색 및 필터 결과 ${filteredListTerms.length}개 문서를 표시합니다. ` : ''}노드를 {isTouchDevice() ? '누르면 문서 미리보기가 열립니다. 두 손가락으로 확대·축소할 수 있습니다.' : '클릭하면 문서 미리보기가 열립니다. 드래그로 이동하고 휠로 확대·축소할 수 있습니다.'}</p>
               </div>
-              <button type="button" onClick={() => { setIsGraphModalOpen(false); setGraphPreviewTerm(null) }} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">닫기</button>
+              <button type="button" onClick={() => { setIsGraphModalOpen(false); setGraphPreviewTerm(null) }} className="shrink-0 whitespace-nowrap rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">닫기</button>
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden bg-slate-50">
-              <svg ref={largeGraphRef} width="960" height="680" className="block h-full w-full rounded-lg bg-slate-50 cursor-grab active:cursor-grabbing"></svg>
+              <svg ref={largeGraphRef} width="960" height="680" className="block h-full w-full touch-none rounded-lg bg-slate-50 cursor-grab active:cursor-grabbing"></svg>
               {graphPreviewTerm && (
-                <aside className="absolute right-4 top-4 bottom-4 z-10 flex w-[340px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-2xl backdrop-blur-sm">
+                <aside className="absolute inset-x-2 bottom-2 z-10 flex max-h-[60%] flex-col md:inset-x-auto md:bottom-4 md:right-4 md:top-4 md:max-h-none md:w-[340px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl md:bg-white/95 md:backdrop-blur-sm">
                   <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">문서 미리보기</p>
@@ -2985,7 +3054,7 @@ export default function App() {
           className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
         >
           <div
-            className="bg-white w-full max-w-md p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white w-full max-w-md p-5 sm:p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto"
             onKeyDown={event => {
               if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                 event.preventDefault()
@@ -3143,7 +3212,7 @@ export default function App() {
       {/* 문서 메타데이터 및 링크드 노드 설정 모달 */}
       {isMetaModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white w-full max-w-md p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white w-full max-w-md p-5 sm:p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="text-lg font-bold text-slate-800">문서 설정 변경</h3>
               <button

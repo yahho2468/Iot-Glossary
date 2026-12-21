@@ -194,6 +194,7 @@ html[data-app-theme="dark"] .app-shell .prose h6 {
   }
 }
 
+@media (hover: hover) {
 /* 명확한 hover 상태: 다크 테마에서 선택 항목이 회색 안개처럼 흐려지지 않도록 대비를 고정 */
 html[data-app-theme="dark"] .app-shell [class*="hover:bg-"]:hover {
   filter: none !important;
@@ -224,6 +225,7 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-100"]:hover {
 html[data-app-theme="dark"] .app-shell [class*="hover:bg-rose-100"]:hover {
   background-color: #663247 !important;
   color: #fff1f2 !important;
+}
 }
 
 /* 읽기 화면의 Markdown 블록 스타일 */
@@ -448,4 +450,67 @@ html[data-app-theme="dark"] .app-shell .prose li > code {
 .markdown-editor-code-input::placeholder {
   color: #64748b !important;
   -webkit-text-fill-color: #64748b;
+}
+
+/* 표·긴 주소·코드가 좁은 본문 폭을 밀어내지 않게 한다. */
+.app-shell .prose {
+  overflow-wrap: anywhere;
+}
+.app-shell .prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* 휴대폰·터치 기기: 손가락으로 누를 수 있는 크기와, iOS가 입력창을 자동 확대하지 않는 16px 글자 */
+@media (hover: none), (max-width: 767px) {
+  .app-shell .prose,
+  .app-shell h2,
+  .app-shell h3,
+  .app-shell p {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .app-shell button:not([role="switch"]) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .app-shell .touch-row {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+  }
+  .app-shell .touch-row input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .app-shell [class*="rounded-full"] > button {
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+  .app-shell button.w-9[role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+  }
+  .app-shell input:not([type="checkbox"]),
+  .app-shell select,
+  .app-shell textarea,
+  .app-shell [contenteditable="true"],
+  .app-shell .markdown-editor-code-highlight code {
+    font-size: 1rem;
+  }
+  .app-shell input:not([type="checkbox"]),
+  .app-shell select {
+    min-height: 2.75rem;
+  }
+  /* 긴 링크가 있는 할 일도 한 문장으로 줄바꿈되게 한다. */
+  .app-shell .prose .markdown-task-item {
+    display: block;
+  }
+  .app-shell .prose .markdown-task-item input {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0.375rem 0.5rem 0.375rem 0;
+    vertical-align: middle;
+  }
 }
