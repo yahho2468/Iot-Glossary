@@ -44,10 +44,6 @@ html[data-app-theme="dark"] .app-shell .bg-blue-50 {
   background-color: #172d50 !important;
 }
 
-html[data-app-theme="dark"] .app-shell .bg-blue-100 {
-  background-color: #1e3a65 !important;
-}
-
 html[data-app-theme="dark"] .app-shell .bg-violet-50 {
   background-color: #30224f !important;
 }
@@ -60,8 +56,7 @@ html[data-app-theme="dark"] .app-shell .bg-emerald-50 {
   background-color: #123a32 !important;
 }
 
-html[data-app-theme="dark"] .app-shell .bg-amber-50,
-html[data-app-theme="dark"] .app-shell .bg-yellow-50 {
+html[data-app-theme="dark"] .app-shell .bg-amber-50 {
   background-color: #40351d !important;
 }
 
@@ -77,11 +72,6 @@ html[data-app-theme="dark"] .app-shell .text-slate-400 {
   color: #a5b4c5 !important;
 }
 
-html[data-app-theme="dark"] .app-shell .text-slate-300 {
-  color: #94a3b8 !important;
-}
-
-html[data-app-theme="dark"] .app-shell .border-slate-50,
 html[data-app-theme="dark"] .app-shell .border-slate-100,
 html[data-app-theme="dark"] .app-shell .border-slate-200,
 html[data-app-theme="dark"] .app-shell .border-slate-300 {
@@ -231,17 +221,9 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-blue-100"]:hover {
   background-color: #285486 !important;
   color: #ffffff !important;
 }
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-violet-100"]:hover {
-  background-color: #49356d !important;
-  color: #f5f3ff !important;
-}
 html[data-app-theme="dark"] .app-shell [class*="hover:bg-rose-100"]:hover {
   background-color: #663247 !important;
   color: #fff1f2 !important;
-}
-html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
-  background-color: #1d554a !important;
-  color: #ecfdf5 !important;
 }
 
 /* 읽기 화면의 Markdown 블록 스타일 */
@@ -343,7 +325,6 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
   background: #38bdf8;
   box-shadow: 0 0 0 3px rgb(56 189 248 / 15%);
 }
-.markdown-code-language,
 .markdown-editor-code-language {
   max-width: 9rem;
   border: 1px solid #475569;
@@ -398,9 +379,6 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
   border: 0 !important;
   border-radius: 0 !important;
   outline: none;
-  background: #0b1220 !important;
-  color: #dbeafe !important;
-  caret-color: #7dd3fc !important;
   padding: 1rem 1.1rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
   font-size: 0.84rem;
@@ -408,10 +386,6 @@ html[data-app-theme="dark"] .app-shell [class*="hover:bg-emerald-100"]:hover {
   tab-size: 2;
   white-space: pre;
 }
-.markdown-editor-code-input::placeholder {
-  color: #64748b !important;
-}
-
 html[data-app-theme="dark"] .app-shell .prose blockquote {
   border-left-color: #60a5fa;
   background: #17263b;

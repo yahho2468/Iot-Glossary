@@ -389,7 +389,6 @@ app.get('/api/admin/feedback', async c => {
   return c.json({ feedback: results || [] })
 })
 
-
 app.get('/api/admin/deletion-logs', async c => {
   const user = await getAuthenticatedUser(c)
   if (!user) return c.json({ error: '로그인이 필요합니다.' }, 401)

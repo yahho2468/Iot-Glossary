@@ -5,7 +5,6 @@ interface Node {
   id: number
   slug: string
   title: string
-  parent_slug?: string | null
   category?: string
   tags?: string[]
   linked_slugs?: string[]
@@ -27,13 +26,11 @@ interface TermDetail {
   slug: string
   title: string
   content: string
-  parent_slug?: string | null
   linked_slugs?: string[]
   category?: string | null
   tags?: string[] | string | null
   updated_at: string
   editor_name?: string | null
-  last_editor_user_id?: number | null
 }
 
 type AppUser = { id: number; username: string; display_name: string; role: 'admin' | 'user' }
@@ -254,7 +251,6 @@ const createMarkdownCodeEditor = (language = '', code = '') => {
 
   const label = document.createElement('span')
   label.className = 'markdown-editor-code-label'
-  label.textContent = formatCodeLanguageLabel(language)
 
   const languageSelect = document.createElement('select')
   languageSelect.className = 'markdown-editor-code-language'
@@ -517,7 +513,7 @@ const sanitizeLegacyHtml = (html: string, jiraIssueTitles: Record<string, string
       const start = match.index ?? 0
       fragment.append(doc.createTextNode(value.slice(lastIndex, start)))
       const anchor = doc.createElement('a')
-      anchor.href = `https://suholab.atlassian.net/browse/${issueKey}`
+      anchor.href = `${JIRA_BASE_URL}/browse/${issueKey}`
       anchor.target = '_blank'
       anchor.rel = 'noopener noreferrer'
       anchor.className = 'jira-issue-link'
@@ -558,7 +554,7 @@ const getTermPreviewText = (content: string) => {
 }
 
 // 상시 가동 중인 Cloudflare Worker 백엔드 주소
-const API_BASE_URL = 'https://iot-glossary.smh13918957.workers.dev' 
+const API_BASE_URL = 'https://iot-glossary.smh13918957.workers.dev'
 
 export default function App() {
   const minimapRef = useRef<SVGSVGElement | null>(null)
@@ -611,7 +607,6 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [isHomeSearchFocused, setIsHomeSearchFocused] = useState(false)
   const [listSearchQuery, setListSearchQuery] = useState('')
-  const [categoryFilter] = useState('all')
   const [selectedListCategories, setSelectedListCategories] = useState<string[]>([])
   const [selectedListTags, setSelectedListTags] = useState<string[]>([])
   const [listSortOrder, setListSortOrder] = useState<'newest' | 'oldest' | 'title'>('newest')
@@ -732,7 +727,6 @@ export default function App() {
       // 저장소 사용이 제한된 환경에서는 현재 화면 테마만 적용한다.
     }
   }, [isDarkMode])
-
 
   useEffect(() => {
     const issueSource = currentView === 'edit'
@@ -887,7 +881,7 @@ export default function App() {
     if (deleteTargetSlug) deleteConfirmButtonRef.current?.focus()
   }, [deleteTargetSlug])
 
-  // 데이터 로드 및 반지름 동기화
+  // 문서 목록과 그래프 데이터 로드
   const fetchData = async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/terms`)
@@ -946,7 +940,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
   }, [currentView, selectedTerm])
 
-  // 편집 화면 진입 시 저장된 Jira 서식 HTML을 편집 가능한 리치 텍스트로 표시한다.
+  // 편집 화면 진입 시 저장된 Markdown 원문을 편집기에 채우고 커서를 끝에 둔다.
   useEffect(() => {
     if (currentView !== 'edit' || !editorRef.current) return
     const editor = editorRef.current
@@ -1101,7 +1095,6 @@ export default function App() {
     } catch (error) { showErrorTab(error instanceof Error ? error.message : '피드백 상태 변경에 실패했습니다.') }
   }
 
-
   // 특정 용어 상세 조회
   const fetchTermDetail = async (slug: string) => {
     if (currentView !== 'detail' && currentView !== 'edit') {
@@ -1219,8 +1212,6 @@ export default function App() {
     const nodeCount = simulationNodes.length
     const largeGraph = nodeCount > 1200
     const veryLargeGraph = nodeCount > 2500
-    // 저장된 좌표가 있는 기존 노드는 보존하고, 신규 노드만 위의 황금각 나선 좌표를 사용한다.
-
 
     const container = svg.append('g')
     const labelThreshold = 160
@@ -1387,8 +1378,6 @@ export default function App() {
         })
       )
 
-    // 선택한 문서 노드는 노드 자체의 굵은 흰색 테두리 한 줄로 구분한다.
-
     // 눈에 보이는 원보다 큰 투명 원을 먼저 두어 클릭 가능한 영역을 확보한다.
     nodeGroups.append('circle')
       .attr('r', NODE_RADIUS + 8)
@@ -1407,8 +1396,6 @@ export default function App() {
 
     ensureLabels(nodeCount <= labelThreshold)
 
-    // 근접 클릭 보정은 클릭 시점의 최신 노드 좌표로 Quadtree를 생성한다.
-
     const selectGraphNode = (node: Node) => {
       if (isGraphModalOpen) {
         const existingTerm = allTerms.find(term => term.slug === node.slug)
@@ -1417,7 +1404,6 @@ export default function App() {
           slug: node.slug,
           title: node.title,
           content: '',
-          parent_slug: node.parent_slug,
           linked_slugs: node.linked_slugs || [],
           category: node.category || '',
           tags: parseTags(node.tags),
@@ -1513,11 +1499,10 @@ export default function App() {
       svg.on('click.graph-node', null)
       svg.selectAll('*').remove()
     }
-  }, [nodes, links, currentView, selectedTerm?.slug, graphPreviewTerm?.slug, editSlug, editLinkedSlugs, allTerms, categoryColorMap, categoryFilter, filteredListSlugs, isGraphModalOpen])
+  }, [nodes, links, currentView, selectedTerm?.slug, graphPreviewTerm?.slug, editSlug, editLinkedSlugs, allTerms, categoryColorMap, filteredListSlugs, isGraphModalOpen])
 
   // 내용 작성 탭 진입 시점에 정식 노드 생성
-  const handleProceedToEdit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
+  const handleProceedToEdit = async () => {
     if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 만들려면 먼저 로그인해주세요.'); return }
     if (!newTitle.trim()) {
       showErrorTab('문서 제목을 입력해주세요.')
@@ -1553,7 +1538,6 @@ export default function App() {
       })
 
       if (res.ok) {
-
         setIsModalOpen(false)
         setIsNewDraft(true)
         await fetchData()
@@ -1583,8 +1567,7 @@ export default function App() {
   }
 
   // 문서 저장
-  const handleSaveEdit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
+  const handleSaveEdit = async () => {
     if (!currentUser) { setIsAuthOpen(true); setAuthError('문서를 저장하려면 먼저 로그인해주세요.'); return }
 
     try {
@@ -1864,7 +1847,6 @@ export default function App() {
     insertNodeAtEditorCursor(fragment)
   }
 
-
   // 편집 중에는 위키 링크 자동완성에 필요한 텍스트 범위만 바꾼다.
   const replaceEditorTextToken = (
     textNode: Text,
@@ -1966,8 +1948,6 @@ export default function App() {
     updateWikiLinkQueryAtCaret()
     updateMarkdownQueryAtCaret()
   }
-
-  const handleEditorChange = () => updateEditorContent()
 
   const markdownAutocompleteOptions = [
     { key: 'h1', label: '제목 1', description: '큰 제목', insert: '# ', caret: 2 },
@@ -2199,8 +2179,6 @@ export default function App() {
     insertPlainTextAtEditorCursor(event.clipboardData.getData('text/plain'))
   }
 
-
-
   // 작성/수정 페이지 단축키 (Ctrl + Enter) 핸들러
   const handleEditKeyDown = (e: React.KeyboardEvent) => {
     if (e.defaultPrevented) return
@@ -2256,13 +2234,15 @@ export default function App() {
     return values.join(', ')
   }
 
-  const categorySuggestionStats = useMemo(() => {
-    const stats = new Map<string, number>()
+  const listFacetCounts = useMemo(() => {
+    const categoryCounts = new Map<string, number>()
+    const tagCounts = new Map<string, number>()
     allTerms.forEach(term => {
-      const category = (term.category || '').trim()
-      if (category) stats.set(category, (stats.get(category) || 0) + 1)
+      const category = term.category?.trim() || ''
+      if (category) categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1)
+      parseTags(term.tags).forEach(tag => tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1))
     })
-    return stats
+    return { categoryCounts, tagCounts }
   }, [allTerms])
 
   const createSelectedTags = parseTags(newTagsText)
@@ -2271,7 +2251,7 @@ export default function App() {
   const normalizedCreateTagSearch = createTagSearch.trim().toLocaleLowerCase()
   const createCategoryChoices = categories
     .filter(category => !normalizedCreateCategorySearch || category.toLocaleLowerCase().includes(normalizedCreateCategorySearch))
-    .sort((a, b) => (categorySuggestionStats.get(b) || 0) - (categorySuggestionStats.get(a) || 0) || a.localeCompare(b, 'ko'))
+    .sort((a, b) => (listFacetCounts.categoryCounts.get(b) || 0) - (listFacetCounts.categoryCounts.get(a) || 0) || a.localeCompare(b, 'ko'))
     .slice(0, 8)
   const createTagChoices = getTagSuggestions(newCategory, createTagSearch, createSelectedTags)
   const createCategoryCanBeAdded = Boolean(createCategorySearch.trim()) &&
@@ -2303,17 +2283,6 @@ export default function App() {
   const activeGraphLinks = currentView === 'edit'
     ? editLinkedSlugs
     : allTerms.find(term => term.slug === activeGraphSlug)?.linked_slugs || []
-  const listFacetCounts = useMemo(() => {
-    const categoryCounts = new Map<string, number>()
-    const tagCounts = new Map<string, number>()
-    allTerms.forEach(term => {
-      const category = term.category?.trim() || ''
-      if (category) categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1)
-      parseTags(term.tags).forEach(tag => tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1))
-    })
-    return { categoryCounts, tagCounts }
-  }, [allTerms])
-  const listCategoryOptions = [...listFacetCounts.categoryCounts.keys()].sort((a,b)=>a.localeCompare(b,'ko'))
   const listTagOptions = [...listFacetCounts.tagCounts.keys()].sort((a,b)=>a.localeCompare(b,'ko'))
   const graphDisplayNodes = (currentView === 'detail' || currentView === 'edit') && activeGraphSlug
     ? nodes.filter(node => node.slug === activeGraphSlug || activeGraphLinks.includes(node.slug))
@@ -2574,14 +2543,14 @@ export default function App() {
               <section className="mb-6">
                 <h3 className="mb-3 text-xs font-bold text-slate-500">카테고리</h3>
                 <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
-                  {listCategoryOptions.map(category => (
+                  {categories.map(category => (
                     <label key={category} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
                       <input type="checkbox" checked={selectedListCategories.includes(category)} onChange={event => setSelectedListCategories(current => event.target.checked ? [...current, category] : current.filter(value => value !== category))} className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                       <span className="min-w-0 flex-1 truncate">{category}</span>
                       <span className="text-[10px] tabular-nums text-slate-400">{listFacetCounts.categoryCounts.get(category) || 0}</span>
                     </label>
                   ))}
-                  {listCategoryOptions.length === 0 && <p className="text-[11px] text-slate-400">등록된 카테고리가 없습니다.</p>}
+                  {categories.length === 0 && <p className="text-[11px] text-slate-400">등록된 카테고리가 없습니다.</p>}
                 </div>
               </section>
 
@@ -2750,7 +2719,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setTempTitle(editTitle)
-                                          setTempCategory(editCategory)
+                          setTempCategory(editCategory)
                           setTempTagsText(editTagsText)
                           setMetaTagSearch('')
                           setIsMetaModalOpen(true)
@@ -2838,7 +2807,6 @@ export default function App() {
                       contentEditable
                       suppressContentEditableWarning
                       onInput={handleEditorInput}
-                      onChange={handleEditorChange}
                       onKeyDown={handleEditorKeyDown}
                       onKeyUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
                       onMouseUp={() => { rememberEditorSelection(); updateWikiLinkQueryAtCaret(); updateMarkdownQueryAtCaret() }}
