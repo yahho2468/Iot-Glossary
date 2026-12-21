@@ -510,7 +510,7 @@ const sanitizeLegacyHtml = (html: string, jiraIssues: JiraIssues = {}) => {
     }
     if (element.tagName === 'IMG') element.setAttribute('style', 'max-width:100%;max-height:450px;border-radius:8px')
     if (element.tagName === 'SPAN' && element.getAttribute('data-spoiler') === 'true') {
-      element.setAttribute('style', 'background:#111827;color:#111827;border-radius:3px;padding:0 3px;cursor:pointer')
+      element.setAttribute('style', 'background:rgb(var(--ink));color:rgb(var(--ink));border-radius:3px;padding:0 3px;cursor:pointer')
     }
     if (element.tagName === 'SMALL') {
       element.setAttribute('style', 'display:block;font-size:0.8em;opacity:0.75')

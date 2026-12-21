@@ -1,0 +1,942 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T08:21:26Z",
+  "title": "Design System: IoT Glossary",
+  "extensions": {
+    "colorMeta": {
+      "page": {
+        "role": "neutral",
+        "displayName": "페이지",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "레일",
+        "canonical": "#f6f7f9",
+        "tonalRamp": [
+          "oklch(15% 0.001 265)",
+          "oklch(27% 0.002 265)",
+          "oklch(38% 0.002 265)",
+          "oklch(50% 0.003 265)",
+          "oklch(61% 0.003 265)",
+          "oklch(73% 0.002 265)",
+          "oklch(84% 0.001 265)",
+          "oklch(95% 0.001 265)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "떠 있는 면",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "올림 회색",
+        "canonical": "#eceff3",
+        "tonalRamp": [
+          "oklch(15% 0.003 255)",
+          "oklch(27% 0.004 255)",
+          "oklch(38% 0.005 255)",
+          "oklch(50% 0.006 255)",
+          "oklch(61% 0.006 255)",
+          "oklch(73% 0.005 255)",
+          "oklch(84% 0.003 255)",
+          "oklch(95% 0.001 255)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "구분선",
+        "canonical": "#e4e7ec",
+        "tonalRamp": [
+          "oklch(15% 0.003 261)",
+          "oklch(27% 0.005 261)",
+          "oklch(38% 0.006 261)",
+          "oklch(50% 0.007 261)",
+          "oklch(61% 0.007 261)",
+          "oklch(73% 0.006 261)",
+          "oklch(84% 0.004 261)",
+          "oklch(95% 0.001 261)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "입력 테두리",
+        "canonical": "#d0d5dd",
+        "tonalRamp": [
+          "oklch(15% 0.005 260)",
+          "oklch(27% 0.008 260)",
+          "oklch(38% 0.010 260)",
+          "oklch(50% 0.012 260)",
+          "oklch(61% 0.012 260)",
+          "oklch(73% 0.010 260)",
+          "oklch(84% 0.006 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "잉크",
+        "canonical": "#1f2430",
+        "tonalRamp": [
+          "oklch(15% 0.010 267)",
+          "oklch(27% 0.015 267)",
+          "oklch(38% 0.020 267)",
+          "oklch(50% 0.024 267)",
+          "oklch(61% 0.024 267)",
+          "oklch(73% 0.019 267)",
+          "oklch(84% 0.012 267)",
+          "oklch(95% 0.005 267)"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "부드러운 글자",
+        "canonical": "#475467",
+        "tonalRamp": [
+          "oklch(15% 0.014 258)",
+          "oklch(27% 0.023 258)",
+          "oklch(38% 0.030 258)",
+          "oklch(50% 0.035 258)",
+          "oklch(61% 0.035 258)",
+          "oklch(73% 0.028 258)",
+          "oklch(84% 0.018 258)",
+          "oklch(95% 0.007 258)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "보조 글자",
+        "canonical": "#5f697d",
+        "tonalRamp": [
+          "oklch(15% 0.014 264)",
+          "oklch(27% 0.022 264)",
+          "oklch(38% 0.029 264)",
+          "oklch(50% 0.034 264)",
+          "oklch(61% 0.034 264)",
+          "oklch(73% 0.027 264)",
+          "oklch(84% 0.017 264)",
+          "oklch(95% 0.007 264)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "링크 파랑",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "oklch(15% 0.076 263)",
+          "oklch(27% 0.124 263)",
+          "oklch(38% 0.162 263)",
+          "oklch(50% 0.190 263)",
+          "oklch(61% 0.190 263)",
+          "oklch(73% 0.152 263)",
+          "oklch(84% 0.095 263)",
+          "oklch(95% 0.038 263)"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "선택 바탕",
+        "canonical": "#e5edff",
+        "tonalRamp": [
+          "oklch(15% 0.010 267)",
+          "oklch(27% 0.017 267)",
+          "oklch(38% 0.022 267)",
+          "oklch(50% 0.026 267)",
+          "oklch(61% 0.026 267)",
+          "oklch(73% 0.021 267)",
+          "oklch(84% 0.013 267)",
+          "oklch(95% 0.005 267)"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "선택 글자",
+        "canonical": "#1d4fd7",
+        "tonalRamp": [
+          "oklch(15% 0.076 264)",
+          "oklch(27% 0.124 264)",
+          "oklch(38% 0.162 264)",
+          "oklch(50% 0.190 264)",
+          "oklch(61% 0.190 264)",
+          "oklch(73% 0.152 264)",
+          "oklch(84% 0.095 264)",
+          "oklch(95% 0.038 264)"
+        ]
+      },
+      "accent-fill": {
+        "role": "primary",
+        "displayName": "동작 파랑 채움",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "oklch(15% 0.076 263)",
+          "oklch(27% 0.124 263)",
+          "oklch(38% 0.162 263)",
+          "oklch(50% 0.190 263)",
+          "oklch(61% 0.190 263)",
+          "oklch(73% 0.152 263)",
+          "oklch(84% 0.095 263)",
+          "oklch(95% 0.038 263)"
+        ]
+      },
+      "accent-fill-hover": {
+        "role": "primary",
+        "displayName": "동작 파랑, 올림",
+        "canonical": "#1d4fd7",
+        "tonalRamp": [
+          "oklch(15% 0.076 264)",
+          "oklch(27% 0.124 264)",
+          "oklch(38% 0.162 264)",
+          "oklch(50% 0.190 264)",
+          "oklch(61% 0.190 264)",
+          "oklch(73% 0.152 264)",
+          "oklch(84% 0.095 264)",
+          "oklch(95% 0.038 264)"
+        ]
+      },
+      "danger": {
+        "role": "danger",
+        "displayName": "위험",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "oklch(15% 0.073 30)",
+          "oklch(27% 0.118 30)",
+          "oklch(38% 0.155 30)",
+          "oklch(50% 0.182 30)",
+          "oklch(61% 0.182 30)",
+          "oklch(73% 0.146 30)",
+          "oklch(84% 0.091 30)",
+          "oklch(95% 0.036 30)"
+        ]
+      },
+      "danger-soft": {
+        "role": "danger",
+        "displayName": "위험 바탕",
+        "canonical": "#fef0ee",
+        "tonalRamp": [
+          "oklch(15% 0.006 27)",
+          "oklch(27% 0.010 27)",
+          "oklch(38% 0.013 27)",
+          "oklch(50% 0.015 27)",
+          "oklch(61% 0.015 27)",
+          "oklch(73% 0.012 27)",
+          "oklch(84% 0.008 27)",
+          "oklch(95% 0.003 27)"
+        ]
+      },
+      "danger-fill": {
+        "role": "danger",
+        "displayName": "위험 채움",
+        "canonical": "#c4281b",
+        "tonalRamp": [
+          "oklch(15% 0.076 30)",
+          "oklch(27% 0.124 30)",
+          "oklch(38% 0.162 30)",
+          "oklch(50% 0.190 30)",
+          "oklch(61% 0.190 30)",
+          "oklch(73% 0.152 30)",
+          "oklch(84% 0.095 30)",
+          "oklch(95% 0.038 30)"
+        ]
+      },
+      "danger-fill-hover": {
+        "role": "danger",
+        "displayName": "위험 채움, 올림",
+        "canonical": "#a51e14",
+        "tonalRamp": [
+          "oklch(15% 0.069 30)",
+          "oklch(27% 0.112 30)",
+          "oklch(38% 0.146 30)",
+          "oklch(50% 0.172 30)",
+          "oklch(61% 0.172 30)",
+          "oklch(73% 0.137 30)",
+          "oklch(84% 0.086 30)",
+          "oklch(95% 0.034 30)"
+        ]
+      },
+      "success": {
+        "role": "success",
+        "displayName": "성공",
+        "canonical": "#067647",
+        "tonalRamp": [
+          "oklch(15% 0.047 157)",
+          "oklch(27% 0.076 157)",
+          "oklch(38% 0.099 157)",
+          "oklch(50% 0.117 157)",
+          "oklch(61% 0.117 157)",
+          "oklch(73% 0.093 157)",
+          "oklch(84% 0.058 157)",
+          "oklch(95% 0.023 157)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "채움 위 글자",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "code-comment": {
+        "role": "code",
+        "displayName": "코드 주석",
+        "canonical": "#667085",
+        "tonalRamp": [
+          "oklch(15% 0.014 265)",
+          "oklch(27% 0.023 265)",
+          "oklch(38% 0.030 265)",
+          "oklch(50% 0.035 265)",
+          "oklch(61% 0.035 265)",
+          "oklch(73% 0.028 265)",
+          "oklch(84% 0.018 265)",
+          "oklch(95% 0.007 265)"
+        ]
+      },
+      "code-string": {
+        "role": "code",
+        "displayName": "코드 문자열",
+        "canonical": "#067647",
+        "tonalRamp": [
+          "oklch(15% 0.047 157)",
+          "oklch(27% 0.076 157)",
+          "oklch(38% 0.099 157)",
+          "oklch(50% 0.117 157)",
+          "oklch(61% 0.117 157)",
+          "oklch(73% 0.093 157)",
+          "oklch(84% 0.058 157)",
+          "oklch(95% 0.023 157)"
+        ]
+      },
+      "code-number": {
+        "role": "code",
+        "displayName": "코드 숫자",
+        "canonical": "#a15c07",
+        "tonalRamp": [
+          "oklch(15% 0.049 62)",
+          "oklch(27% 0.080 62)",
+          "oklch(38% 0.104 62)",
+          "oklch(50% 0.123 62)",
+          "oklch(61% 0.123 62)",
+          "oklch(73% 0.098 62)",
+          "oklch(84% 0.061 62)",
+          "oklch(95% 0.025 62)"
+        ]
+      },
+      "code-keyword": {
+        "role": "code",
+        "displayName": "코드 예약어",
+        "canonical": "#1d4fd7",
+        "tonalRamp": [
+          "oklch(15% 0.076 264)",
+          "oklch(27% 0.124 264)",
+          "oklch(38% 0.162 264)",
+          "oklch(50% 0.190 264)",
+          "oklch(61% 0.190 264)",
+          "oklch(73% 0.152 264)",
+          "oklch(84% 0.095 264)",
+          "oklch(95% 0.038 264)"
+        ]
+      },
+      "dark-page": {
+        "role": "neutral",
+        "displayName": "페이지 (다크)",
+        "canonical": "#16181d",
+        "tonalRamp": [
+          "oklch(15% 0.004 268)",
+          "oklch(27% 0.007 268)",
+          "oklch(38% 0.009 268)",
+          "oklch(50% 0.010 268)",
+          "oklch(61% 0.010 268)",
+          "oklch(73% 0.008 268)",
+          "oklch(84% 0.005 268)",
+          "oklch(95% 0.002 268)"
+        ]
+      },
+      "dark-rail": {
+        "role": "neutral",
+        "displayName": "레일 (다크)",
+        "canonical": "#1c1f25",
+        "tonalRamp": [
+          "oklch(15% 0.005 264)",
+          "oklch(27% 0.008 264)",
+          "oklch(38% 0.011 264)",
+          "oklch(50% 0.012 264)",
+          "oklch(61% 0.012 264)",
+          "oklch(73% 0.010 264)",
+          "oklch(84% 0.006 264)",
+          "oklch(95% 0.002 264)"
+        ]
+      },
+      "dark-raised": {
+        "role": "neutral",
+        "displayName": "떠 있는 면 (다크)",
+        "canonical": "#22262e",
+        "tonalRamp": [
+          "oklch(15% 0.006 264)",
+          "oklch(27% 0.010 264)",
+          "oklch(38% 0.014 264)",
+          "oklch(50% 0.016 264)",
+          "oklch(61% 0.016 264)",
+          "oklch(73% 0.013 264)",
+          "oklch(84% 0.008 264)",
+          "oklch(95% 0.003 264)"
+        ]
+      },
+      "dark-hover": {
+        "role": "neutral",
+        "displayName": "올림 회색 (다크)",
+        "canonical": "#2c313b",
+        "tonalRamp": [
+          "oklch(15% 0.008 264)",
+          "oklch(27% 0.013 264)",
+          "oklch(38% 0.016 264)",
+          "oklch(50% 0.019 264)",
+          "oklch(61% 0.019 264)",
+          "oklch(73% 0.015 264)",
+          "oklch(84% 0.010 264)",
+          "oklch(95% 0.004 264)"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "구분선 (다크)",
+        "canonical": "#30353f",
+        "tonalRamp": [
+          "oklch(15% 0.008 264)",
+          "oklch(27% 0.012 264)",
+          "oklch(38% 0.016 264)",
+          "oklch(50% 0.019 264)",
+          "oklch(61% 0.019 264)",
+          "oklch(73% 0.015 264)",
+          "oklch(84% 0.010 264)",
+          "oklch(95% 0.004 264)"
+        ]
+      },
+      "dark-field": {
+        "role": "neutral",
+        "displayName": "입력 테두리 (다크)",
+        "canonical": "#4b5361",
+        "tonalRamp": [
+          "oklch(15% 0.010 262)",
+          "oklch(27% 0.016 262)",
+          "oklch(38% 0.021 262)",
+          "oklch(50% 0.025 262)",
+          "oklch(61% 0.025 262)",
+          "oklch(73% 0.020 262)",
+          "oklch(84% 0.013 262)",
+          "oklch(95% 0.005 262)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "잉크 (다크)",
+        "canonical": "#e8ebf1",
+        "tonalRamp": [
+          "oklch(15% 0.003 265)",
+          "oklch(27% 0.006 265)",
+          "oklch(38% 0.007 265)",
+          "oklch(50% 0.009 265)",
+          "oklch(61% 0.009 265)",
+          "oklch(73% 0.007 265)",
+          "oklch(84% 0.004 265)",
+          "oklch(95% 0.002 265)"
+        ]
+      },
+      "dark-soft": {
+        "role": "neutral",
+        "displayName": "부드러운 글자 (다크)",
+        "canonical": "#c8ced9",
+        "tonalRamp": [
+          "oklch(15% 0.007 263)",
+          "oklch(27% 0.011 263)",
+          "oklch(38% 0.014 263)",
+          "oklch(50% 0.017 263)",
+          "oklch(61% 0.017 263)",
+          "oklch(73% 0.013 263)",
+          "oklch(84% 0.008 263)",
+          "oklch(95% 0.003 263)"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "보조 글자 (다크)",
+        "canonical": "#a0a9b8",
+        "tonalRamp": [
+          "oklch(15% 0.010 261)",
+          "oklch(27% 0.016 261)",
+          "oklch(38% 0.020 261)",
+          "oklch(50% 0.024 261)",
+          "oklch(61% 0.024 261)",
+          "oklch(73% 0.019 261)",
+          "oklch(84% 0.012 261)",
+          "oklch(95% 0.005 261)"
+        ]
+      },
+      "dark-accent": {
+        "role": "primary",
+        "displayName": "링크 파랑 (다크)",
+        "canonical": "#85abff",
+        "tonalRamp": [
+          "oklch(15% 0.052 265)",
+          "oklch(27% 0.084 265)",
+          "oklch(38% 0.110 265)",
+          "oklch(50% 0.129 265)",
+          "oklch(61% 0.129 265)",
+          "oklch(73% 0.103 265)",
+          "oklch(84% 0.064 265)",
+          "oklch(95% 0.026 265)"
+        ]
+      },
+      "dark-accent-soft": {
+        "role": "primary",
+        "displayName": "선택 바탕 (다크)",
+        "canonical": "#23345c",
+        "tonalRamp": [
+          "oklch(15% 0.030 265)",
+          "oklch(27% 0.048 265)",
+          "oklch(38% 0.063 265)",
+          "oklch(50% 0.074 265)",
+          "oklch(61% 0.074 265)",
+          "oklch(73% 0.059 265)",
+          "oklch(84% 0.037 265)",
+          "oklch(95% 0.015 265)"
+        ]
+      },
+      "dark-accent-ink": {
+        "role": "primary",
+        "displayName": "선택 글자 (다크)",
+        "canonical": "#b2cbff",
+        "tonalRamp": [
+          "oklch(15% 0.031 265)",
+          "oklch(27% 0.051 265)",
+          "oklch(38% 0.066 265)",
+          "oklch(50% 0.078 265)",
+          "oklch(61% 0.078 265)",
+          "oklch(73% 0.062 265)",
+          "oklch(84% 0.039 265)",
+          "oklch(95% 0.016 265)"
+        ]
+      },
+      "dark-accent-fill": {
+        "role": "primary",
+        "displayName": "동작 파랑 채움 (다크)",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "oklch(15% 0.076 263)",
+          "oklch(27% 0.124 263)",
+          "oklch(38% 0.162 263)",
+          "oklch(50% 0.190 263)",
+          "oklch(61% 0.190 263)",
+          "oklch(73% 0.152 263)",
+          "oklch(84% 0.095 263)",
+          "oklch(95% 0.038 263)"
+        ]
+      },
+      "dark-accent-fill-hover": {
+        "role": "primary",
+        "displayName": "동작 파랑, 올림 (다크)",
+        "canonical": "#2f6cf0",
+        "tonalRamp": [
+          "oklch(15% 0.076 263)",
+          "oklch(27% 0.124 263)",
+          "oklch(38% 0.162 263)",
+          "oklch(50% 0.190 263)",
+          "oklch(61% 0.190 263)",
+          "oklch(73% 0.152 263)",
+          "oklch(84% 0.095 263)",
+          "oklch(95% 0.038 263)"
+        ]
+      },
+      "dark-danger": {
+        "role": "danger",
+        "displayName": "위험 (다크)",
+        "canonical": "#ff9b8f",
+        "tonalRamp": [
+          "oklch(15% 0.049 27)",
+          "oklch(27% 0.079 27)",
+          "oklch(38% 0.104 27)",
+          "oklch(50% 0.122 27)",
+          "oklch(61% 0.122 27)",
+          "oklch(73% 0.097 27)",
+          "oklch(84% 0.061 27)",
+          "oklch(95% 0.024 27)"
+        ]
+      },
+      "dark-danger-soft": {
+        "role": "danger",
+        "displayName": "위험 바탕 (다크)",
+        "canonical": "#472421",
+        "tonalRamp": [
+          "oklch(15% 0.022 26)",
+          "oklch(27% 0.035 26)",
+          "oklch(38% 0.046 26)",
+          "oklch(50% 0.054 26)",
+          "oklch(61% 0.054 26)",
+          "oklch(73% 0.043 26)",
+          "oklch(84% 0.027 26)",
+          "oklch(95% 0.011 26)"
+        ]
+      },
+      "dark-danger-fill": {
+        "role": "danger",
+        "displayName": "위험 채움 (다크)",
+        "canonical": "#c4281b",
+        "tonalRamp": [
+          "oklch(15% 0.076 30)",
+          "oklch(27% 0.124 30)",
+          "oklch(38% 0.162 30)",
+          "oklch(50% 0.190 30)",
+          "oklch(61% 0.190 30)",
+          "oklch(73% 0.152 30)",
+          "oklch(84% 0.095 30)",
+          "oklch(95% 0.038 30)"
+        ]
+      },
+      "dark-danger-fill-hover": {
+        "role": "danger",
+        "displayName": "위험 채움, 올림 (다크)",
+        "canonical": "#d6382a",
+        "tonalRamp": [
+          "oklch(15% 0.076 29)",
+          "oklch(27% 0.124 29)",
+          "oklch(38% 0.162 29)",
+          "oklch(50% 0.190 29)",
+          "oklch(61% 0.190 29)",
+          "oklch(73% 0.152 29)",
+          "oklch(84% 0.095 29)",
+          "oklch(95% 0.038 29)"
+        ]
+      },
+      "dark-success": {
+        "role": "success",
+        "displayName": "성공 (다크)",
+        "canonical": "#6ce0a6",
+        "tonalRamp": [
+          "oklch(15% 0.054 160)",
+          "oklch(27% 0.088 160)",
+          "oklch(38% 0.115 160)",
+          "oklch(50% 0.135 160)",
+          "oklch(61% 0.135 160)",
+          "oklch(73% 0.108 160)",
+          "oklch(84% 0.068 160)",
+          "oklch(95% 0.027 160)"
+        ]
+      },
+      "dark-code-comment": {
+        "role": "code",
+        "displayName": "코드 주석 (다크)",
+        "canonical": "#a0a9b8",
+        "tonalRamp": [
+          "oklch(15% 0.010 261)",
+          "oklch(27% 0.016 261)",
+          "oklch(38% 0.020 261)",
+          "oklch(50% 0.024 261)",
+          "oklch(61% 0.024 261)",
+          "oklch(73% 0.019 261)",
+          "oklch(84% 0.012 261)",
+          "oklch(95% 0.005 261)"
+        ]
+      },
+      "dark-code-string": {
+        "role": "code",
+        "displayName": "코드 문자열 (다크)",
+        "canonical": "#86dfb0",
+        "tonalRamp": [
+          "oklch(15% 0.044 160)",
+          "oklch(27% 0.071 160)",
+          "oklch(38% 0.093 160)",
+          "oklch(50% 0.109 160)",
+          "oklch(61% 0.109 160)",
+          "oklch(73% 0.088 160)",
+          "oklch(84% 0.055 160)",
+          "oklch(95% 0.022 160)"
+        ]
+      },
+      "dark-code-number": {
+        "role": "code",
+        "displayName": "코드 숫자 (다크)",
+        "canonical": "#f3c063",
+        "tonalRamp": [
+          "oklch(15% 0.050 81)",
+          "oklch(27% 0.081 81)",
+          "oklch(38% 0.106 81)",
+          "oklch(50% 0.125 81)",
+          "oklch(61% 0.125 81)",
+          "oklch(73% 0.100 81)",
+          "oklch(84% 0.063 81)",
+          "oklch(95% 0.025 81)"
+        ]
+      },
+      "dark-code-keyword": {
+        "role": "code",
+        "displayName": "코드 예약어 (다크)",
+        "canonical": "#9dbcff",
+        "tonalRamp": [
+          "oklch(15% 0.041 265)",
+          "oklch(27% 0.066 265)",
+          "oklch(38% 0.086 265)",
+          "oklch(50% 0.102 265)",
+          "oklch(61% 0.102 265)",
+          "oklch(73% 0.081 265)",
+          "oklch(84% 0.051 265)",
+          "oklch(95% 0.020 265)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "display",
+        "purpose": "홈 제목과 문서 제목"
+      },
+      "headline": {
+        "displayName": "headline",
+        "purpose": "목록과 관리자 페이지 제목"
+      },
+      "title": {
+        "displayName": "title",
+        "purpose": "대화상자 제목과 홈 구역 제목"
+      },
+      "prose-h1": {
+        "displayName": "prose-h1",
+        "purpose": "문서 본문의 제목 1"
+      },
+      "prose-h2": {
+        "displayName": "prose-h2",
+        "purpose": "문서 본문의 제목 2"
+      },
+      "prose-h3": {
+        "displayName": "prose-h3",
+        "purpose": "문서 본문의 제목 3"
+      },
+      "prose": {
+        "displayName": "prose",
+        "purpose": "문서를 읽는 글"
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "화면의 기본 글자"
+      },
+      "control": {
+        "displayName": "control",
+        "purpose": "버튼과 입력 이름"
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "묶음 이름과 선택된 칩"
+      },
+      "code": {
+        "displayName": "code",
+        "purpose": "코드 블록"
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 8px 24px -6px rgb(var(--shadow) / 0.18), 0 2px 6px -2px rgb(var(--shadow) / 0.1)",
+        "purpose": "검색 결과, 필터, 편집기 메뉴, 그래프 미리보기, 알림"
+      },
+      {
+        "name": "dialog",
+        "value": "0 24px 60px -16px rgb(var(--shadow) / 0.35)",
+        "purpose": "대화상자"
+      }
+    ],
+    "motion": [
+      {
+        "name": "dialog-in",
+        "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "대화상자가 8px 올라오며 나타남"
+      },
+      {
+        "name": "drawer-in",
+        "value": "220ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "휴대폰 메뉴가 왼쪽에서 들어옴"
+      },
+      {
+        "name": "transition-colors",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "버튼과 메뉴의 색 변화 (Tailwind 기본값)"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "그 영역의 주된 동작.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>새 문서</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); background: rgb(var(--accent-fill, 37 99 235)); color: #fff; } .ds-btn-primary:hover, .ds-btn-primary:active { background: rgb(var(--accent-fill-hover, 29 79 215)); } .ds-btn-primary:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-btn-primary:disabled { cursor: not-allowed; opacity: .5; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "기본 버튼. 수정, 취소 등.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5\"/></svg>수정</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); box-sizing: border-box; border: 1px solid rgb(var(--field, 208 213 221)); background: rgb(var(--page, 255 255 255)); color: rgb(var(--soft, 71 84 103)); } .ds-btn-outline:hover, .ds-btn-outline:active { background: rgb(var(--hover, 236 239 243)); color: rgb(var(--ink, 31 36 48)); } .ds-btn-outline:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-btn-outline:disabled { cursor: not-allowed; opacity: .5; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "덜 중요한 동작과 편집 도구.",
+      "html": "<button type=\"button\" class=\"ds-btn-ghost\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2\"/></svg>변경 이력</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); color: rgb(var(--soft, 71 84 103)); } .ds-btn-ghost:hover, .ds-btn-ghost:active { background: rgb(var(--hover, 236 239 243)); color: rgb(var(--ink, 31 36 48)); } .ds-btn-ghost:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-btn-ghost:disabled { cursor: not-allowed; opacity: .5; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "되돌릴 수 없는 삭제의 마지막 확인.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger\">삭제</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); background: rgb(var(--danger-fill, 196 40 27)); color: #fff; } .ds-btn-danger:hover, .ds-btn-danger:active { background: rgb(var(--danger-fill-hover, 165 30 20)); } .ds-btn-danger:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-btn-danger:disabled { cursor: not-allowed; opacity: .5; }"
+    },
+    {
+      "name": "Danger Ghost Button",
+      "kind": "button",
+      "refersTo": "button-danger-ghost",
+      "description": "삭제 확인을 여는 버튼.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger-ghost\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5\"/></svg>삭제</button>",
+      "css": ".ds-btn-danger-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); color: rgb(var(--danger, 180 35 24)); } .ds-btn-danger-ghost:hover, .ds-btn-danger-ghost:active { background: rgb(var(--danger-soft, 254 240 238)); } .ds-btn-danger-ghost:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-btn-danger-ghost:disabled { cursor: not-allowed; opacity: .5; }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "이름을 aria-label과 title에 넣는 아이콘 버튼.",
+      "html": "<button type=\"button\" class=\"ds-icon-btn\" aria-label=\"닫기\" title=\"닫기\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg></button>",
+      "css": ".ds-icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); width: 36px; padding: 0; color: rgb(var(--soft, 71 84 103)); } .ds-icon-btn:hover, .ds-icon-btn:active { background: rgb(var(--hover, 236 239 243)); color: rgb(var(--ink, 31 36 48)); } .ds-icon-btn:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-icon-btn:disabled { cursor: not-allowed; opacity: .35; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "화면에서 함께 쓰는 입력 칸.",
+      "html": "<label class=\"ds-field-label\">제목<input class=\"ds-field\" placeholder=\"예: MQTT 프로토콜\"></label>",
+      "css": ".ds-field-label { display: block; font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; font-weight: 600; color: rgb(var(--ink, 31 36 48)); } .ds-field { display: block; box-sizing: border-box; width: 100%; min-height: 40px; margin-top: 6px; padding: 8px 12px; border: 1px solid rgb(var(--field, 208 213 221)); border-radius: 8px; background: rgb(var(--page, 255 255 255)); color: rgb(var(--ink, 31 36 48)); font: inherit; font-weight: 400; } .ds-field::placeholder { color: rgb(var(--muted, 95 105 125)); opacity: 1; } .ds-field:focus-visible { border-color: rgb(var(--accent, 37 99 235)); outline: 2px solid rgb(var(--accent, 37 99 235) / 0.25); outline-offset: 0; }"
+    },
+    {
+      "name": "Selected Chip",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "적용된 필터나 고른 태그. 누르면 빠진다.",
+      "html": "<button type=\"button\" class=\"ds-chip\" aria-label=\"통신 조건 빼기\">통신<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg></button>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: rgb(var(--accent-soft, 229 237 255)); color: rgb(var(--accent-ink, 29 79 215)); font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.75rem; font-weight: 600; cursor: pointer; } .ds-chip:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Navigation Row",
+      "kind": "nav",
+      "refersTo": "nav-row",
+      "description": "옆 메뉴의 한 줄. 현재 위치와 평소 상태.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"예시 메뉴\"><button type=\"button\" class=\"ds-nav-row\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6\"/></svg>모든 문서</button><button type=\"button\" class=\"ds-nav-row\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM19 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 18a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6.6 7.3l3.4 2.9M17.4 7.3 14 10.2M12 14.5V18\"/></svg>그래프뷰</button></nav>",
+      "css": ".ds-nav { width: 218px; padding: 8px 16px; background: rgb(var(--rail, 246 247 249)); } .ds-nav-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; color: rgb(var(--soft, 71 84 103)); font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.875rem; line-height: 1.25rem; text-align: left; cursor: pointer; transition: color 150ms, background-color 150ms; } .ds-nav-row:hover, .ds-nav-row:active { background: rgb(var(--hover, 236 239 243)); color: rgb(var(--ink, 31 36 48)); } .ds-nav-row[aria-current=\"page\"] { background: rgb(var(--accent-soft, 229 237 255)); color: rgb(var(--accent-ink, 29 79 215)); font-weight: 600; } .ds-nav-row:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Document Row",
+      "kind": "custom",
+      "refersTo": "document-row",
+      "description": "전체 문서 목록의 한 줄. 줄 전체가 버튼이다.",
+      "html": "<button type=\"button\" class=\"ds-row\"><span class=\"ds-row-main\"><span class=\"ds-row-title\">MQTT 프로토콜</span><span class=\"ds-row-preview\">저전력 기기를 위한 경량 메시지 프로토콜입니다.</span></span><span class=\"ds-row-meta\"><span class=\"ds-dot\" aria-hidden=\"true\"></span>통신</span><span class=\"ds-row-date\">26.12.10 12:00</span></button>",
+      "css": ".ds-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 24px; width: 100%; padding: 12px 8px; border: 0; border-bottom: 1px solid rgb(var(--line, 228 231 236)); background: transparent; color: rgb(var(--ink, 31 36 48)); font-family: 'Gothic A1', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 0.9375rem; line-height: 1.6; text-align: left; cursor: pointer; transition: background-color 150ms; } .ds-row:hover, .ds-row:active { background: rgb(var(--rail, 246 247 249)); } .ds-row:focus-visible { outline: 2px solid rgb(var(--accent, 37 99 235)); outline-offset: 2px; } .ds-row-title, .ds-row-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-row-title { font-weight: 600; } .ds-row-preview, .ds-row-date { color: rgb(var(--muted, 95 105 125)); font-size: 0.875rem; } .ds-row-date { font-variant-numeric: tabular-nums; } .ds-row-meta { display: flex; align-items: center; gap: 8px; color: rgb(var(--soft, 71 84 103)); font-size: 0.875rem; } .ds-dot { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: hsl(280, 65%, 56%); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "조용한 흰 문서 도구",
+    "overview": "흰 바탕에 문서가 놓이고, 메뉴와 버튼은 그 주변에서 조용히 제자리를 지킨다. 새롭게 보이기보다 이미 아는 문서 도구처럼 예상대로 움직이는 쪽을 택했다. 꾸미는 대신 정렬, 대비, 속도로 믿음을 준다.\n\n화면은 옅은 회색 옆 메뉴, 흰 본문, 얇은 구분선으로 나뉜다. 파란색은 누를 것과 지금 고른 것을 알리고, 카테고리 색은 작은 점으로만 나타난다. 다크 모드는 같은 색 이름에 다른 값을 넣은 것이라 구조는 바뀌지 않는다.",
+    "keyCharacteristics": [
+      "흰 본문과 옅은 회색 옆 메뉴",
+      "파란색 하나로 동작, 링크, 선택을 표시",
+      "목록은 카드 대신 얇은 구분선으로 나눔",
+      "한글이 잘 읽히는 Gothic A1 한 가지 글꼴",
+      "같은 굵기의 선 아이콘 한 벌",
+      "터치 기기에서는 44px 버튼과 16px 입력 글자"
+    ],
+    "rules": [
+      {
+        "name": "The 파란색은 동작만 Rule",
+        "body": "파란색은 누를 것, 링크, 선택, 초점에만 쓴다. 장식이나 단순 강조에는 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 카테고리는 점으로 Rule",
+        "body": "카테고리 색은 8px 점과 그래프의 원에만 쓴다. 글자색이나 바탕색으로 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 단어는 통째로 Rule",
+        "body": "한국어 단어를 줄 끝에서 쪼개지 않는다(`word-break: keep-all`). 긴 주소만 중간에서 끊는다(`overflow-wrap: anywhere`).",
+        "section": "typography"
+      },
+      {
+        "name": "The 손가락 크기 Rule",
+        "body": "터치 기기와 767px 이하 화면에서 버튼은 가로세로 44px 이상, 입력 글자는 16px 이상으로 한다.",
+        "section": "layout"
+      },
+      {
+        "name": "The 뜬 것만 그림자 Rule",
+        "body": "그림자는 본문 위에 떠 있는 것에만 쓴다. 떠 있는 면에는 1px 구분선도 함께 둔다.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 색을 `page`, `soft`, `accent` 같은 이름으로 쓰고, 새 색은 라이트와 다크 값을 함께 정한다.",
+      "Do 버튼, 아이콘, 점, 안내, 대화상자는 `Client/src/components/ui.tsx`의 것을 쓴다.",
+      "Do 문서 목록은 `line` 구분선으로 나눈 줄로 만든다.",
+      "Do 터치 기기에서 버튼 44px, 입력 글자 16px을 지킨다.",
+      "Do 빈 화면에는 다음에 할 일을 문장이나 버튼으로 알려 준다."
+    ],
+    "donts": [
+      "Don't 파란색을 장식에 쓰지 않는다.",
+      "Don't 카테고리 색을 글자나 넓은 바탕에 쓰지 않는다.",
+      "Don't 본문에 붙어 있는 상자나 목록에 그림자를 넣지 않는다.",
+      "Don't 글꼴을 더하거나 불러오지 않는 굵기(500 등)를 쓰지 않는다.",
+      "Don't 아이콘 자리에 이모지나 다른 아이콘 묶음을 쓰지 않는다."
+    ]
+  }
+}
